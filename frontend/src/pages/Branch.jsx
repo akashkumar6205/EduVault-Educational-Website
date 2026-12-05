@@ -342,7 +342,7 @@ export default function Branch({
                     </div>
 
                     {b.isAvailable && (
-                      <span className="text-[10px] font-medium text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md shrink-0">
+                      <span className="text-[10px] font-medium text-slate-400 bg-slate-100  px-2 py-0.5 rounded-md shrink-0">
                         {b.semestersCount}
                       </span>
                     )}
@@ -364,7 +364,7 @@ export default function Branch({
                           key={sub}
                           className={`px-1.5 py-0.5 rounded text-[9px] font-medium border ${
                             b.isAvailable
-                              ? "bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border-slate-200/60 dark:border-slate-700/60"
+                              ? "bg-slate-100  text-slate-700  border-slate-200/60 "
                               : "bg-slate-100/80 dark:bg-slate-800/40 text-slate-500 dark:text-slate-400 border-dashed border-slate-200 dark:border-slate-700"
                           }`}
                         >
