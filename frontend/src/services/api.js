@@ -119,6 +119,16 @@ export const fetchFeedbacks = async () => {
   return response.data;
 };
 
+export const updateServerFeedback = async (id, feedbackData) => {
+  const response = await api.put(`/feedback/${id}`, feedbackData);
+  return response.data;
+};
+
+export const deleteServerFeedback = async (id) => {
+  const response = await api.delete(`/feedback/${id}`);
+  return response.data;
+};
+
 // User Profile APIs
 export const syncUserProfile = async (preferences = {}) => {
   const response = await api.post("/users/sync", { preferences });

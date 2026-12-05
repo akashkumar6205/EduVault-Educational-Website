@@ -1,10 +1,17 @@
 import { Router } from "express";
-import { submitFeedback, getFeedbacks } from "../controllers/feedback.controller.js";
-import { optionalAuth } from "../middlewares/auth.middleware.js";
+import {
+  submitFeedback,
+  getFeedbacks,
+  updateFeedback,
+  deleteFeedback,
+} from "../controllers/feedback.controller.js";
+import { requireAuth } from "../middlewares/auth.middleware.js";
 
 const router = Router();
 
-router.get("/", getFeedbacks);
-router.post("/", optionalAuth, submitFeedback);
+router.get("/", requireAuth, getFeedbacks);
+router.post("/", requireAuth, submitFeedback);
+router.put("/:id", requireAuth, updateFeedback);
+router.delete("/:id", requireAuth, deleteFeedback);
 
 export default router;
