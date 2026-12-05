@@ -307,7 +307,7 @@ export default function Branch({
               >
                 {/* Lock icon for unavailable branches */}
                 {!b.isAvailable && (
-                  <div className="absolute top-3.5 right-3.5 w-6 h-6 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 flex items-center justify-center text-slate-400 shadow-xs">
+                  <div className="absolute top-3.5 right-3.5 w-6 h-6 rounded-full border border-slate-200  bg-white  flex items-center justify-center ">
                     <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                     </svg>
@@ -406,7 +406,7 @@ export default function Branch({
                         <span>In Progress</span>
                       </div>
 
-                      <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-700">
+                      <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 bg-slate-100  px-2.5 py-1 rounded-full border border-slate-200 ">
                         COMING SOON
                       </span>
                     </>

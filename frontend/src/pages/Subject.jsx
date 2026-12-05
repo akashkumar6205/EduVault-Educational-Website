@@ -202,14 +202,6 @@ export default function Subject({
             <span className="text-slate-400 shrink-0">Resources</span>
           </div>
 
-          {/* Selected Path Banner Pill */}
-          {/* <div className="inline-flex items-center gap-2 rounded-full border border-sky-200 dark:border-sky-900/50 bg-[#e0f2fe]/60 px-3.5 sm:px-4 py-1.5 mb-6 text-xs text-[#0284c7] font-semibold max-w-full truncate">
-            <span className="w-2 h-2 rounded-full bg-[#0284c7] animate-pulse shrink-0" />
-            <span className="truncate">
-              {university.code} • {course.code} • {branch.code} • {semester.name}
-            </span>
-          </div> */}
-
           {/* Section Heading */}
           <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -240,7 +232,7 @@ export default function Subject({
               >
                 <div>
                   <div className="flex items-center justify-between mb-4">
-                    <span className="text-xs font-black tracking-wider px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/70 border border-sky-200/60 dark:border-sky-800/60 text-[#0284c7]">
+                    <span className="text-xs font-black tracking-wider px-2.5 py-1 rounded-lg bg-sky-50  border-sky-200/60 dark:border-sky-800/60 text-[#0284c7]">
                       {sub.code}
                     </span>
                     <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 px-2 py-0.5 rounded-full">
