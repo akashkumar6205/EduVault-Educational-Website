@@ -72,6 +72,27 @@ export default function Bookmark({
     }
   };
 
+  // Filter bookmarks by search
+  const safeBookmarks = Array.isArray(bookmarks) ? bookmarks : [];
+  const filtered = safeBookmarks.filter((b) => {
+    const q = searchQuery.toLowerCase();
+    const matchesSearch =
+      b.title?.toLowerCase().includes(q) ||
+      b.subject?.toLowerCase().includes(q) ||
+      b.subjectCode?.toLowerCase().includes(q) ||
+      b.description?.toLowerCase().includes(q) ||
+      b.categoryLabel?.toLowerCase().includes(q) ||
+      b.type?.toLowerCase().includes(q) ||
+      b.unit?.toLowerCase().includes(q);
+    return matchesSearch;
+  });
+
+  // Divide into separate sections
+  const syllabusBookmarks = filtered.filter((b) => b.type === "syllabus");
+  const notesBookmarks = filtered.filter((b) => b.type === "notes");
+  const pyqBookmarks = filtered.filter((b) => b.type === "pyq");
+  const importantBookmarks = filtered.filter((b) => b.type === "important");
+
   // Counter totals
   const totalCount = safeBookmarks.length;
   const syllabusCount = syllabusBookmarks.length;
