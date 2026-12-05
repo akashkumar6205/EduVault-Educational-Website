@@ -1,4 +1,6 @@
 import React from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 
 export default function AppSidebar({
   isMobileOpen = false,
@@ -9,9 +11,22 @@ export default function AppSidebar({
   onNavigateToBookmark,
   onNavigateToFeedback,
   onNavigateToSettings,
+  onNavigateToAdmin,
   backShortcuts = [],
   isDarkMode = false,
 }) {
+  const { isAdmin } = useAuth();
+  const navigate = useNavigate();
+
+  const handleAdminClick = () => {
+    if (onNavigateToAdmin) {
+      onNavigateToAdmin();
+    } else {
+      navigate("/admin");
+    }
+    onCloseMobile?.();
+  };
+
   const navContent = (
     <div className="flex flex-col justify-between h-full py-6 px-3">
       {/* Top Menu Links */}
@@ -101,6 +116,30 @@ export default function AppSidebar({
           </svg>
           <span>Settings</span>
         </button>
+
+        {/* Admin Panel (only visible to configured admin accounts) */}
+        {isAdmin && (
+          <button
+            onClick={handleAdminClick}
+            className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-sm font-medium transition-all text-left cursor-pointer ${
+              activeTab === "admin"
+                ? isDarkMode
+                  ? "bg-[#0284c7]/20 text-[#38bdf8] font-semibold border-l-4 border-[#0284c7]"
+                  : "bg-[#e0f2fe]/70 text-[#0284c7] font-semibold border-l-4 border-[#0284c7]"
+                : "text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-800/50"
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <svg className="w-4 h-4 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+              </svg>
+              <span>Admin Panel</span>
+            </div>
+            <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+              Admin
+            </span>
+          </button>
+        )}
       </div>
 
       {/* Bottom Back Navigation Shortcuts (if any) */}

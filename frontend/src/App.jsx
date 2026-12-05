@@ -18,6 +18,7 @@ import Subject from "./pages/Subject";
 import Resources from "./pages/Resources";
 import Unit from "./pages/Unit";
 import Feedback from "./pages/Feedback";
+import Admin from "./pages/Admin";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ThemeProvider, useTheme } from "./context/ThemeContext";
 
@@ -43,6 +44,7 @@ const ROUTES = {
   BOOKMARK: "/bookmark",
   SETTINGS: "/settings",
   FEEDBACK: "/feedback",
+  ADMIN: "/admin",
 };
 
 const LEGACY_VIEW_TO_ROUTE = {
@@ -579,6 +581,23 @@ function MainApp() {
             onNavigateToDashboard={() => goBackOr(ROUTES.DASHBOARD)}
             onNavigateToBookmark={() => navigateTo(ROUTES.BOOKMARK)}
             onNavigateToSettings={() => navigateTo(ROUTES.SETTINGS)}
+            onNavigateToHome={() =>
+              navigateTo(ROUTES.HOME, { state: { allowHome: true } })
+            }
+          />
+        }
+      />
+
+      <Route
+        path={ROUTES.ADMIN}
+        element={
+          <Admin
+            isDarkMode={isDarkMode}
+            onToggleTheme={toggleTheme}
+            onNavigateToDashboard={() => navigateTo(ROUTES.DASHBOARD)}
+            onNavigateToBookmark={() => navigateTo(ROUTES.BOOKMARK)}
+            onNavigateToSettings={() => navigateTo(ROUTES.SETTINGS)}
+            onNavigateToFeedback={() => navigateTo(ROUTES.FEEDBACK)}
             onNavigateToHome={() =>
               navigateTo(ROUTES.HOME, { state: { allowHome: true } })
             }

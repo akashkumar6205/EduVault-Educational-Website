@@ -269,3 +269,59 @@ export const rgpvUnitsMap = {
   ],
 };
 
+export const RGPV_SUBJECTS_BY_SEMESTER = {
+  1: [
+    { code: "BT-101", name: "Engineering Chemistry" },
+    { code: "BT-102", name: "Mathematics - I" },
+    { code: "BT-103", name: "English for Communication" },
+    { code: "BT-104", name: "Basic Electrical & Electronics Engineering" },
+    { code: "BT-105", name: "Engineering Graphics" },
+  ],
+  2: [
+    { code: "BT-201", name: "Engineering Physics" },
+    { code: "BT-202", name: "Mathematics - II" },
+    { code: "BT-203", name: "Basic Mechanical Engineering" },
+    { code: "BT-204", name: "Basic Civil Engineering & Mechanics" },
+    { code: "BT-205", name: "Basic Computer Engineering" },
+  ],
+  3: [
+    { code: "ES-301", name: "Energy & Environmental Engineering" },
+    { code: "CS-302", name: "Discrete Structure" },
+    { code: "CS-303", name: "Data Structure" },
+    { code: "CS-304", name: "Digital Systems" },
+    { code: "CS-305", name: "Object Oriented Programming & Methodology" },
+  ],
+  4: [
+    { code: "BT-401", name: "Mathematics - III" },
+    { code: "CS-402", name: "Analysis & Design of Algorithm" },
+    { code: "CS-403", name: "Software Engineering" },
+    { code: "CS-404", name: "Computer Organization & Architecture" },
+    { code: "CS-405", name: "Operating Systems" },
+  ],
+  5: [
+    { code: "CS-501", name: "Theory of Computation" },
+    { code: "CS-502", name: "Database Management Systems" },
+    { code: "CS-503", name: "Data Analytics" },
+    { code: "CS-504", name: "Internet & Web Technology" },
+  ],
+  6: [
+    { code: "CS-601", name: "Machine Learning" },
+    { code: "CS-602", name: "Computer Networks" },
+    { code: "CS-603", name: "Compiler Design" },
+    { code: "CS-604", name: "Computer Graphics & Visualization" },
+  ],
+  7: [
+    { code: "CS-701", name: "Software Architectures" },
+    { code: "CS-702", name: "Deep & Reinforcement Learning" },
+    { code: "CS-703", name: "Cryptography & Information Security" },
+    { code: "CS-704", name: "Big Data Analytics" },
+  ],
+  8: [
+    { code: "CS-801", name: "Internet of Things (IoT)" },
+    { code: "CS-802", name: "Blockchain Technologies" },
+    { code: "CS-803", name: "Cloud Computing" },
+    { code: "CS-804", name: "Major Project & Seminar" },
+  ],
+};
+
+

@@ -1,8 +1,11 @@
 import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 
 export default function AppHeader({
   onNavigateToDashboard,
   onNavigateToHome,
+  onNavigateToAdmin,
   isMobileMenuOpen,
   onToggleMobileMenu,
   searchQuery,
@@ -15,6 +18,17 @@ export default function AppHeader({
   badgeText,
 }) {
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const { isAdmin } = useAuth();
+  const navigate = useNavigate();
+
+  const handleAdminClick = () => {
+    setShowProfileMenu(false);
+    if (onNavigateToAdmin) {
+      onNavigateToAdmin();
+    } else {
+      navigate("/admin");
+    }
+  };
 
   const displayName = user?.displayName || "Student User";
   const displayEmail = user?.email || "student@eduvault.io";
@@ -114,6 +128,23 @@ export default function AppHeader({
 
       {/* Right Action Icons */}
       <div className="flex items-center gap-2 sm:gap-2.5">
+        {isAdmin && (
+          <button
+            onClick={handleAdminClick}
+            className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+              isDarkMode
+                ? "border-amber-500/40 bg-amber-950/40 text-amber-300 hover:bg-amber-950/70"
+                : "border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100"
+            }`}
+            title="Open Admin Panel"
+          >
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+            </svg>
+            <span>Admin</span>
+          </button>
+        )}
+
         {/* Theme Mode Toggle Button */}
         {onToggleTheme && (
           <button
@@ -175,9 +206,28 @@ export default function AppHeader({
               }`}
             >
               <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-800">
-                <p className="text-xs font-semibold truncate">{displayName}</p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold truncate">{displayName}</p>
+                  {isAdmin && (
+                    <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300 shrink-0">
+                      Admin
+                    </span>
+                  )}
+                </div>
                 <p className="text-[11px] text-slate-400 truncate">{displayEmail}</p>
               </div>
+
+              {isAdmin && (
+                <button
+                  onClick={handleAdminClick}
+                  className="w-full text-left px-4 py-2 text-xs font-semibold flex items-center gap-2 text-amber-600 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition-colors cursor-pointer"
+                >
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                  </svg>
+                  Admin Panel
+                </button>
+              )}
 
               {onNavigateToHome && (
                 <button

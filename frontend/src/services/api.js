@@ -11,7 +11,7 @@ const api = axios.create({
   },
 });
 
-// Request interceptor to automatically attach Firebase ID Token and user context
+// Request interceptor to automatically attach Firebase ID Token
 api.interceptors.request.use(
   async (config) => {
     try {
@@ -19,9 +19,6 @@ api.interceptors.request.use(
       if (currentUser) {
         const token = await currentUser.getIdToken();
         config.headers.Authorization = `Bearer ${token}`;
-        config.headers["x-user-id"] = currentUser.uid;
-        config.headers["x-user-email"] = currentUser.email || "";
-        config.headers["x-user-name"] = currentUser.displayName || "";
       }
     } catch (err) {
       console.warn("[API Interceptor] Could not fetch user auth token:", err);
@@ -78,12 +75,29 @@ export const recordMaterialDownload = async (id) => {
   return response.data;
 };
 
-export const uploadMaterial = async (formData) => {
-  const response = await api.post("/materials/upload", formData, {
-    headers: {
-      "Content-Type": "multipart/form-data",
-    },
+export const uploadMaterial = async (data) => {
+  const isFormData = data instanceof FormData;
+  const response = await api.post("/materials/upload", data, {
+    headers: isFormData ? { "Content-Type": "multipart/form-data" } : undefined,
   });
+  return response.data;
+};
+
+export const getAdminMaterials = async (params = {}) => {
+  const response = await api.get("/materials/admin/all", { params });
+  return response.data;
+};
+
+export const updateMaterial = async (id, data) => {
+  const isFormData = data instanceof FormData;
+  const response = await api.put(`/materials/${id}`, data, {
+    headers: isFormData ? { "Content-Type": "multipart/form-data" } : undefined,
+  });
+  return response.data;
+};
+
+export const deleteMaterial = async (id) => {
+  const response = await api.delete(`/materials/${id}`);
   return response.data;
 };
 

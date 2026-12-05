@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import {
   signInWithPopup,
   signInWithRedirect,
@@ -7,14 +7,39 @@ import {
   onAuthStateChanged,
 } from "firebase/auth";
 import { auth, googleProvider } from "../config/firebase";
+import { syncUserProfile } from "../services/api";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
+  const [dbUser, setDbUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [roleLoading, setRoleLoading] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [error, setError] = useState(null);
+
+  const syncRoleFromBackend = useCallback(async (firebaseUser) => {
+    if (!firebaseUser) {
+      setDbUser(null);
+      setRoleLoading(false);
+      return null;
+    }
+
+    setRoleLoading(true);
+    try {
+      const response = await syncUserProfile();
+      const profile = response?.data || null;
+      setDbUser(profile);
+      return profile;
+    } catch (syncErr) {
+      console.warn("[AuthContext] Could not sync user role with backend:", syncErr?.message);
+      setDbUser(null);
+      return null;
+    } finally {
+      setRoleLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     // Check if user is returning from a redirect sign-in
@@ -40,34 +65,36 @@ export function AuthProvider({ children }) {
     // Listen for auth state changes
     const unsubscribe = onAuthStateChanged(
       auth,
-      (currentUser) => {
+      async (currentUser) => {
         setUser(currentUser);
         setLoading(false);
+        await syncRoleFromBackend(currentUser);
       },
       (err) => {
         console.error("Auth state error:", err);
         setError(err.message);
+        setDbUser(null);
         setLoading(false);
+        setRoleLoading(false);
       }
     );
 
     return () => unsubscribe();
-  }, []);
+  }, [syncRoleFromBackend]);
 
   const signInWithGoogle = async () => {
     setSigningIn(true);
     setError(null);
 
     try {
-      // First attempt with popup
       const result = await signInWithPopup(auth, googleProvider);
       setUser(result.user);
       setSigningIn(false);
+      await syncRoleFromBackend(result.user);
       return result.user;
     } catch (err) {
       console.error("Google sign-in error:", err);
 
-      // If the browser blocked the popup, seamlessly fallback to redirect mode
       if (err.code === "auth/popup-blocked") {
         console.warn("Popup blocked by browser. Automatically falling back to redirect flow...");
         try {
@@ -108,6 +135,7 @@ export function AuthProvider({ children }) {
     try {
       await signOut(auth);
       setUser(null);
+      setDbUser(null);
     } catch (err) {
       console.error("Sign-out error:", err);
       setError(err.message || "Failed to sign out.");
@@ -117,14 +145,20 @@ export function AuthProvider({ children }) {
 
   const clearError = () => setError(null);
 
+  const isAdmin = Boolean(dbUser?.isAdmin || dbUser?.role === "admin");
+
   const value = {
     user,
+    dbUser,
+    isAdmin,
     loading,
+    roleLoading,
     signingIn,
     error,
     signInWithGoogle,
     logout,
     clearError,
+    refreshUserProfile: () => syncRoleFromBackend(auth.currentUser),
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

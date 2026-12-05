@@ -1,9 +1,28 @@
 import User from "../models/User.js";
+import { isAdminEmail } from "../utils/adminAccess.js";
+
+function computeIsAdmin(reqUser) {
+  return Boolean(
+    reqUser?.tokenVerified &&
+      reqUser?.emailVerified &&
+      isAdminEmail(reqUser?.email)
+  );
+}
+
+function formatUserResponse(userDoc, isAdmin) {
+  const userObj = userDoc.toObject();
+  return {
+    ...userObj,
+    role: isAdmin ? "admin" : userObj.role === "admin" ? "student" : userObj.role,
+    isAdmin,
+  };
+}
 
 export const syncUser = async (req, res, next) => {
   try {
     const { uid, email, displayName, photoURL } = req.user;
     const { preferences } = req.body;
+    const isAdmin = computeIsAdmin(req.user);
 
     let user = await User.findOne({ firebaseUid: uid });
 
@@ -13,6 +32,7 @@ export const syncUser = async (req, res, next) => {
         email: email || `${uid}@student.eduvault.io`,
         displayName: displayName || "EduVault Student",
         photoURL: photoURL || "",
+        role: isAdmin ? "admin" : "student",
         preferences: preferences || {
           university: "RGPV",
           course: "B.Tech",
@@ -22,9 +42,14 @@ export const syncUser = async (req, res, next) => {
         },
       });
     } else {
-      // Update details if provided
+      if (email) user.email = email.toLowerCase();
       if (displayName) user.displayName = displayName;
       if (photoURL) user.photoURL = photoURL;
+      if (isAdmin && user.role !== "admin") {
+        user.role = "admin";
+      } else if (!isAdmin && user.role === "admin") {
+        user.role = "student";
+      }
       if (preferences) {
         user.preferences = { ...user.preferences.toObject(), ...preferences };
       }
@@ -34,7 +59,7 @@ export const syncUser = async (req, res, next) => {
     return res.status(200).json({
       success: true,
       message: "User synchronized successfully",
-      data: user,
+      data: formatUserResponse(user, isAdmin),
     });
   } catch (error) {
     next(error);
@@ -51,9 +76,10 @@ export const getProfile = async (req, res, next) => {
       });
     }
 
+    const isAdmin = computeIsAdmin(req.user);
     return res.status(200).json({
       success: true,
-      data: user,
+      data: formatUserResponse(user, isAdmin),
     });
   } catch (error) {
     next(error);
@@ -63,6 +89,7 @@ export const getProfile = async (req, res, next) => {
 export const updateProfile = async (req, res, next) => {
   try {
     const { displayName, preferences } = req.body;
+    const isAdmin = computeIsAdmin(req.user);
     let user = await User.findOne({ firebaseUid: req.user.uid });
 
     if (!user) {
@@ -70,10 +97,16 @@ export const updateProfile = async (req, res, next) => {
         firebaseUid: req.user.uid,
         email: req.user.email || `${req.user.uid}@student.eduvault.io`,
         displayName: displayName || "EduVault Student",
+        role: isAdmin ? "admin" : "student",
         preferences: preferences || {},
       });
     } else {
       if (displayName) user.displayName = displayName;
+      if (isAdmin && user.role !== "admin") {
+        user.role = "admin";
+      } else if (!isAdmin && user.role === "admin") {
+        user.role = "student";
+      }
       if (preferences) {
         user.preferences = { ...user.preferences.toObject(), ...preferences };
       }
@@ -83,7 +116,7 @@ export const updateProfile = async (req, res, next) => {
     return res.status(200).json({
       success: true,
       message: "Profile updated successfully",
-      data: user,
+      data: formatUserResponse(user, isAdmin),
     });
   } catch (error) {
     next(error);

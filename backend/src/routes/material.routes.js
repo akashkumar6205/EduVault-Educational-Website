@@ -1,25 +1,30 @@
 import { Router } from "express";
 import {
   getMaterials,
+  getAdminMaterials,
   getMaterialById,
   uploadMaterial,
+  updateMaterial,
   incrementView,
   incrementDownload,
   deleteMaterial,
 } from "../controllers/material.controller.js";
-import { optionalAuth, requireAuth } from "../middlewares/auth.middleware.js";
+import { requireAuth, requireAdmin } from "../middlewares/auth.middleware.js";
 import upload from "../middlewares/upload.middleware.js";
 
 const router = Router();
+
+// Admin-only management routes (placed before /:id to avoid route conflict)
+router.get("/admin/all", requireAuth, requireAdmin, getAdminMaterials);
+router.post("/upload", requireAuth, requireAdmin, upload.single("file"), uploadMaterial);
+router.put("/:id", requireAuth, requireAdmin, upload.single("file"), updateMaterial);
+router.patch("/:id", requireAuth, requireAdmin, upload.single("file"), updateMaterial);
+router.delete("/:id", requireAuth, requireAdmin, deleteMaterial);
 
 // Public routes
 router.get("/", getMaterials);
 router.get("/:id", getMaterialById);
 router.post("/:id/view", incrementView);
 router.post("/:id/download", incrementDownload);
-
-// Upload routes (with Multer memory storage and ImageKit integration)
-router.post("/upload", optionalAuth, upload.single("file"), uploadMaterial);
-router.delete("/:id", requireAuth, deleteMaterial);
 
 export default router;
