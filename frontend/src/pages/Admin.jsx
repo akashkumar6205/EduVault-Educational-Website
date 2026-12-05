@@ -454,8 +454,8 @@ export default function Admin({
               {/* Top Heading & Primary Action */}
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 mb-2">
-                    <span className="w-2 h-2 rounded-full bg-amber-500" />
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold bg-amber-100    mb-2">
+                    <span className="w-2 h-2 rounded-full " />
                     Admin Resource Manager · {user.email}
                   </div>
                   <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
@@ -678,7 +678,7 @@ export default function Admin({
                       return (
                         <div
                           key={item._id}
-                          className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors"
+                          className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors"
                         >
                           <div className="min-w-0 flex-1 space-y-1.5">
                             <div className="flex flex-wrap items-center gap-2">
@@ -687,7 +687,7 @@ export default function Admin({
                               >
                                 {typeInfo.shortLabel}
                               </span>
-                              <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                              <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 dark:bg-slate-800  dark:text-slate-200">
                                 {item.subjectCode}
                               </span>
                               <span className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -711,7 +711,7 @@ export default function Admin({
                               <span
                                 className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                                   isPublished
-                                    ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                    ? "bg-emerald-100 text-emerald-700  dark:text-emerald-300"
                                     : "bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
                                 }`}
                               >
@@ -732,8 +732,6 @@ export default function Admin({
                               {item.file?.sizeBytes > 0 && (
                                 <span>· {formatFileSize(item.file.sizeBytes)}</span>
                               )}
-                              <span>· Views: {item.viewsCount || 0}</span>
-                              <span>· Downloads: {item.downloadsCount || 0}</span>
                               <span>· By {item.author || "Admin"}</span>
                             </div>
                           </div>
@@ -755,7 +753,7 @@ export default function Admin({
 
                             <button
                               onClick={() => openEditModal(item)}
-                              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-50 text-[#0284c7] hover:bg-sky-100 dark:bg-sky-950/50 dark:text-sky-300 dark:hover:bg-sky-950 transition-colors cursor-pointer"
+                              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-50 text-[#0284c7] hover:bg-sky-100  dark:text-sky-300 dark:hover:bg-sky-950 transition-colors cursor-pointer"
                             >
                               Edit
                             </button>
@@ -765,7 +763,7 @@ export default function Admin({
                               onClick={() => handleToggleVisibility(item)}
                               className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
                                 isPublished
-                                  ? "bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300"
+                                  ? "bg-amber-50 text-amber-700 hover:bg-amber-100  dark:text-amber-300"
                                   : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300"
                               }`}
                             >
@@ -778,7 +776,7 @@ export default function Admin({
 
                             <button
                               onClick={() => setDeleteTarget(item)}
-                              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/70 transition-colors cursor-pointer"
+                              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-red-50 text-red-600 hover:bg-red-100  dark:text-red-300 dark:hover:bg-red-950/70 transition-colors cursor-pointer"
                             >
                               Delete
                             </button>
