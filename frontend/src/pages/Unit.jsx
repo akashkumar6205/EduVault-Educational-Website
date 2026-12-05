@@ -15,6 +15,7 @@ import { downloadPdfFile } from "../utils/downloadHelper";
 import { rgpvUnitsMap } from "../utils/curriculumData";
 import AppHeader from "../components/AppHeader";
 import AppSidebar from "../components/AppSidebar";
+import GuestSignInModal from "../components/GuestSignInModal";
 
 export default function Unit({
   university = { code: "RGPV", name: "Rajiv Gandhi Proudyogiki Vishwavidyalaya" },
@@ -49,6 +50,8 @@ export default function Unit({
   const [bookmarkCount, setBookmarkCount] = useState(() => getBookmarkCount());
   const [toastMessage, setToastMessage] = useState("");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [showGuestModal, setShowGuestModal] = useState(false);
+  const [pendingUnit, setPendingUnit] = useState(null);
 
   useEffect(() => {
     const handleBookmarkChange = () => setBookmarkCount(getBookmarkCount());
@@ -70,7 +73,7 @@ export default function Unit({
     setTimeout(() => setToastMessage(""), 2500);
   };
 
-  const handleOpenUnitPdf = (unit) => {
+  const openUnitPdf = (unit) => {
     setActiveUnit(unit);
     const cleanSubjectCode = (subject?.code || "BT101").replace("-", "");
     const defaultUrl = `https://ik.imagekit.io/eduvault_demo/${cleanSubjectCode}_${unit.id}_notes.pdf`;
@@ -101,6 +104,15 @@ export default function Unit({
         }
       })
       .catch(() => {});
+  };
+
+  const handleOpenUnitPdf = (unit) => {
+    if (!user) {
+      setPendingUnit(unit);
+      setShowGuestModal(true);
+      return;
+    }
+    openUnitPdf(unit);
   };
 
   const handleDownloadActiveUnitPdf = async () => {
@@ -331,113 +343,168 @@ export default function Unit({
             </div>
           </div>
 
-          {/* Empty search state */}
-          {filteredUnits.length === 0 && (
-            <div className={`p-12 text-center rounded-2xl border ${isDarkMode ? "bg-slate-900/50 border-slate-800" : "bg-white border-slate-100"}`}>
-              <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
+          {/* Guest Access Gate or Unit Cards Grid */}
+          {!user ? (
+            <div
+              className={`max-w-lg rounded-2xl p-6 sm:p-8 border text-center mx-auto my-6 ${
+                isDarkMode
+                  ? "bg-slate-900 border-slate-800"
+                  : "bg-white border-slate-100 shadow-[0_2px_12px_rgba(0,0,0,0.03)]"
+              }`}
+            >
+              <div className="w-12 h-12 mx-auto mb-4 rounded-2xl bg-sky-50 dark:bg-sky-950/70 border border-sky-200/70 dark:border-sky-800/70 flex items-center justify-center text-[#0284c7]">
                 <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+                  />
                 </svg>
               </div>
-              <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">No units match "{searchQuery}"</h3>
-              <p className="text-xs text-slate-400 mt-1">Try searching with a different unit keyword.</p>
-              <button
-                onClick={() => setSearchQuery("")}
-                className="mt-4 px-4 py-2 bg-[#0284c7] text-white text-xs font-semibold rounded-xl hover:bg-[#0369a1] transition-all cursor-pointer"
-              >
-                Clear Search
-              </button>
-            </div>
-          )}
-
-          {/* ─── Unit Cards Grid (Medium Card Size with Unit Number & Exact Name) ─── */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 max-w-5xl">
-            {filteredUnits.map((u) => {
-              const bookmarkId = `${subject?.code || subject?.id || "BT101"}-${u.id}-notes`;
-              const bookmarked = isBookmarked(bookmarkId);
-
-              const handleToggleUnitBookmark = (e) => {
-                e.stopPropagation();
-                const cleanSubjectCode = (subject?.code || "BT101").replace("-", "");
-                const defaultUrl = `https://ik.imagekit.io/eduvault_demo/${cleanSubjectCode}_${u.id}_notes.pdf`;
-                const itemToSave = {
-                  id: bookmarkId,
-                  type: "notes",
-                  categoryLabel: "Handwritten Notes",
-                  title: `${subject?.code ? `${subject.code} ` : ""}${u.number}: ${u.name}`,
-                  subject: subject?.name || "",
-                  subjectCode: subject?.code || "",
-                  semester: semester?.name || "",
-                  branch: branch?.code || "",
-                  university: university?.code || "",
-                  unit: u.number,
-                  description: u.topics,
-                  fileUrl: defaultUrl,
-                  date: "Saved",
-                };
-
-                const result = toggleBookmark(itemToSave);
-                setBookmarkCount(getBookmarkCount());
-                showToast(
-                  result.bookmarked
-                    ? `Saved "${u.number} Notes" to Bookmarks!`
-                    : `Removed "${u.number} Notes" from Bookmarks`
-                );
-              };
-
-              return (
-                <div
-                  key={u.id}
-                  onClick={() => handleOpenUnitPdf(u)}
-                  className={`group relative rounded-2xl p-6 border transition-all duration-200 flex flex-col items-center justify-between text-center cursor-pointer min-h-[160px] ${isDarkMode
-                      ? "bg-slate-900 border-slate-800 hover:border-[#0284c7]/50 hover:bg-slate-850/80"
-                      : "bg-white border-slate-100 shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:shadow-lg hover:border-[#0284c7]/40 hover:-translate-y-0.5"
-                    } ${activeUnit?.id === u.id && showPdfViewer ? "ring-2 ring-[#0284c7] border-[#0284c7]" : ""
-                    }`}
+              <h2 className={`text-lg font-bold ${isDarkMode ? "text-white" : "text-slate-900"}`}>
+                Sign up with Google to view Handwritten Notes
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
+                As a guest, you can preview available resource options. Sign up with Google to open unit-wise notes and PDFs.
+              </p>
+              <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowGuestModal(true)}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-[#0284c7] hover:bg-[#0369a1] shadow-md shadow-[#0284c7]/20 transition-all cursor-pointer"
                 >
-                  {/* Bookmark Button in Top Right */}
-                  <button
-                    onClick={handleToggleUnitBookmark}
-                    className={`absolute top-3 right-3 w-7 h-7 rounded-lg flex items-center justify-center transition-all ${bookmarked
-                        ? "text-[#0284c7] bg-sky-50 dark:bg-sky-950/70"
-                        : "text-slate-300 dark:text-slate-600 hover:text-[#0284c7] hover:bg-slate-100 dark:hover:bg-slate-800"
-                      }`}
-                    title={bookmarked ? "Remove bookmark" : "Save bookmark"}
-                  >
-                    <svg className="w-4 h-4" fill={bookmarked ? "currentColor" : "none"} viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+                  <span>Sign up with Google</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onNavigateToResources}
+                  className={`w-full sm:w-auto px-4 py-2.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                    isDarkMode
+                      ? "border-slate-700 text-slate-300 hover:bg-slate-800"
+                      : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  Back to Resources
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Empty search state */}
+              {filteredUnits.length === 0 && (
+                <div className={`p-12 text-center rounded-2xl border ${isDarkMode ? "bg-slate-900/50 border-slate-800" : "bg-white border-slate-100"}`}>
+                  <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
+                    <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
+                  </div>
+                  <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">No units match "{searchQuery}"</h3>
+                  <p className="text-xs text-slate-400 mt-1">Try searching with a different unit keyword.</p>
+                  <button
+                    onClick={() => setSearchQuery("")}
+                    className="mt-4 px-4 py-2 bg-[#0284c7] text-white text-xs font-semibold rounded-xl hover:bg-[#0369a1] transition-all cursor-pointer"
+                  >
+                    Clear Search
                   </button>
+                </div>
+              )}
 
-                  <div className="flex flex-col items-center w-full">
-                    <span className="text-[11px] font-black tracking-wider uppercase text-[#0284c7] bg-sky-50 dark:text-sky-300 px-3 py-1 rounded-md border border-sky-200/60 dark:border-sky-800/60 mb-2.5">
-                      {u.number}
-                    </span>
+              {/* ─── Unit Cards Grid (Medium Card Size with Unit Number & Exact Name) ─── */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 max-w-5xl">
+                {filteredUnits.map((u) => {
+                  const bookmarkId = `${subject?.code || subject?.id || "BT101"}-${u.id}-notes`;
+                  const bookmarked = isBookmarked(bookmarkId);
 
-                    <h2
-                      className={`text-base font-bold tracking-tight transition-colors line-clamp-2 ${isDarkMode
-                          ? "text-white group-hover:text-[#38bdf8]"
-                          : "text-slate-800 group-hover:text-[#0284c7]"
+                  const handleToggleUnitBookmark = (e) => {
+                    e.stopPropagation();
+                    if (!user) {
+                      setPendingUnit(null);
+                      setShowGuestModal(true);
+                      return;
+                    }
+                    const cleanSubjectCode = (subject?.code || "BT101").replace("-", "");
+                    const defaultUrl = `https://ik.imagekit.io/eduvault_demo/${cleanSubjectCode}_${u.id}_notes.pdf`;
+                    const itemToSave = {
+                      id: bookmarkId,
+                      type: "notes",
+                      categoryLabel: "Handwritten Notes",
+                      title: `${subject?.code ? `${subject.code} ` : ""}${u.number}: ${u.name}`,
+                      subject: subject?.name || "",
+                      subjectCode: subject?.code || "",
+                      semester: semester?.name || "",
+                      branch: branch?.code || "",
+                      university: university?.code || "",
+                      unit: u.number,
+                      description: u.topics,
+                      fileUrl: defaultUrl,
+                      date: "Saved",
+                    };
+
+                    const result = toggleBookmark(itemToSave);
+                    setBookmarkCount(getBookmarkCount());
+                    showToast(
+                      result.bookmarked
+                        ? `Saved "${u.number} Notes" to Bookmarks!`
+                        : `Removed "${u.number} Notes" from Bookmarks`
+                    );
+                  };
+
+                  return (
+                    <div
+                      key={u.id}
+                      onClick={() => handleOpenUnitPdf(u)}
+                      className={`group relative rounded-2xl p-6 border transition-all duration-200 flex flex-col items-center justify-between text-center cursor-pointer min-h-[160px] ${isDarkMode
+                          ? "bg-slate-900 border-slate-800 hover:border-[#0284c7]/50 hover:bg-slate-850/80"
+                          : "bg-white border-slate-100 shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:shadow-lg hover:border-[#0284c7]/40 hover:-translate-y-0.5"
+                        } ${activeUnit?.id === u.id && showPdfViewer ? "ring-2 ring-[#0284c7] border-[#0284c7]" : ""
                         }`}
                     >
-                      {u.name}
-                    </h2>
+                      {/* Bookmark Button in Top Right */}
+                      <button
+                        onClick={handleToggleUnitBookmark}
+                        className={`absolute top-3 right-3 w-7 h-7 rounded-lg flex items-center justify-center transition-all ${bookmarked
+                            ? "text-[#0284c7] bg-sky-50 dark:bg-sky-950/70"
+                            : "text-slate-300 dark:text-slate-600 hover:text-[#0284c7] hover:bg-slate-100 dark:hover:bg-slate-800"
+                          }`}
+                        title={bookmarked ? "Remove bookmark" : "Save bookmark"}
+                      >
+                        <svg className="w-4 h-4" fill={bookmarked ? "currentColor" : "none"} viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+                        </svg>
+                      </button>
 
-                    <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-2 line-clamp-2 leading-relaxed">
-                      {u.topics}
-                    </p>
-                  </div>
+                      <div className="flex flex-col items-center w-full">
+                        <span className="text-[11px] font-black tracking-wider uppercase text-[#0284c7] bg-sky-50 dark:text-sky-300 px-3 py-1 rounded-md border border-sky-200/60 dark:border-sky-800/60 mb-2.5">
+                          {u.number}
+                        </span>
 
-                  {/* Text-only View PDF Action */}
-                  <div className="mt-4 w-full flex items-center justify-center gap-2 pt-3 border-t border-slate-100 dark:border-slate-800/80">
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0284c7] group-hover:underline">
-                      View PDF →
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                        <h2
+                          className={`text-base font-bold tracking-tight transition-colors line-clamp-2 ${isDarkMode
+                              ? "text-white group-hover:text-[#38bdf8]"
+                              : "text-slate-800 group-hover:text-[#0284c7]"
+                            }`}
+                        >
+                          {u.name}
+                        </h2>
+
+                        <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-2 line-clamp-2 leading-relaxed">
+                          {u.topics}
+                        </p>
+                      </div>
+
+                      {/* Text-only View PDF Action */}
+                      <div className="mt-4 w-full flex items-center justify-center gap-2 pt-3 border-t border-slate-100 dark:border-slate-800/80">
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0284c7] group-hover:underline">
+                          View PDF →
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
         </main>
       </div>
 
@@ -575,6 +642,24 @@ export default function Unit({
           </div>
         </div>
       )}
+
+      {/* ─── Guest Sign-Up Prompt Modal ─── */}
+      <GuestSignInModal
+        isOpen={showGuestModal}
+        onClose={() => {
+          setShowGuestModal(false);
+          setPendingUnit(null);
+        }}
+        resourceName={pendingUnit ? `${pendingUnit.number}: ${pendingUnit.name}` : "Handwritten Notes"}
+        isDarkMode={isDarkMode}
+        onSuccess={() => {
+          if (pendingUnit) {
+            const unit = pendingUnit;
+            setPendingUnit(null);
+            openUnitPdf(unit);
+          }
+        }}
+      />
 
 {/* Toast Notification */ }
 {

@@ -203,7 +203,7 @@ export default function Subject({
           </div>
 
           {/* Section Heading */}
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
+          <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
             <div>
               <h1 className={`text-xl sm:text-2xl font-bold tracking-tight ${isDarkMode ? "text-white" : "text-slate-900"}`}>
                 Select Subject
@@ -212,11 +212,22 @@ export default function Subject({
                 Access curated handwritten notes, official syllabus, and repeat PYQ trends.
               </p>
             </div>
-            {searchQuery && (
-              <span className="text-xs text-slate-400">
-                Found {filteredSubjects.length} subject(s)
-              </span>
-            )}
+            <div className="flex items-center gap-3">
+              {searchQuery && (
+                <span className="text-xs text-slate-400">
+                  Found {filteredSubjects.length} subject(s)
+                </span>
+              )}
+              <button
+                onClick={onNavigateToSemester}
+                className="group inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs hover:border-[#0284c7] hover:bg-[#e0f2fe]/30 dark:hover:bg-slate-800 transition-all cursor-pointer"
+              >
+                <svg className="w-4 h-4 text-[#0284c7] transition-transform duration-200 group-hover:-translate-x-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                </svg>
+                <span>Back to Semesters</span>
+              </button>
+            </div>
           </div>
 
           {/* Subject Cards Grid */}

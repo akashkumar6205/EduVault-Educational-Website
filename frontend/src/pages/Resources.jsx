@@ -15,6 +15,7 @@ import { downloadPdfFile } from "../utils/downloadHelper";
 import { rgpvUnitsMap } from "../utils/curriculumData";
 import AppHeader from "../components/AppHeader";
 import AppSidebar from "../components/AppSidebar";
+import GuestSignInModal from "../components/GuestSignInModal";
 
 export default function Resources({
   university = { code: "RGPV", name: "Rajiv Gandhi Proudyogiki Vishwavidyalaya" },
@@ -49,6 +50,8 @@ export default function Resources({
   const [bookmarkCount, setBookmarkCount] = useState(() => getBookmarkCount());
   const [toastMessage, setToastMessage] = useState("");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [showGuestModal, setShowGuestModal] = useState(false);
+  const [pendingResource, setPendingResource] = useState(null);
 
   const syllabusBookmarkId = `syllabus-${subject?.code || "BT101"}`;
   const [syllabusIsBookmarked, setSyllabusIsBookmarked] = useState(() =>
@@ -135,6 +138,11 @@ export default function Resources({
 
   const handleToggleSyllabusBookmark = (e) => {
     if (e) e.stopPropagation();
+    if (!user) {
+      setPendingResource(resourcesList.find((r) => r.id === "syllabus") || null);
+      setShowGuestModal(true);
+      return;
+    }
     const itemToSave = {
       id: syllabusBookmarkId,
       type: "syllabus",
@@ -212,7 +220,8 @@ export default function Resources({
       res.subtitle.toLowerCase().includes(searchQuery.toLowerCase())
     );
 
-    const handleResourceClick = (res) => {
+    const openResource = (res) => {
+      if (!res) return;
       setSelectedResource(res);
       if (res.id === "handwritten-notes" && onNavigateToUnit) {
         onNavigateToUnit(res, subject);
@@ -221,6 +230,15 @@ export default function Resources({
       } else if (onSelectResource) {
         onSelectResource(res);
       }
+    };
+
+    const handleResourceClick = (res) => {
+      if (!user) {
+        setPendingResource(res);
+        setShowGuestModal(true);
+        return;
+      }
+      openResource(res);
     };
 
     return (
@@ -586,6 +604,24 @@ export default function Resources({
             </div>
           </div>
         )}
+
+        {/* ─── Guest Sign-Up Prompt Modal ─── */}
+        <GuestSignInModal
+          isOpen={showGuestModal}
+          onClose={() => {
+            setShowGuestModal(false);
+            setPendingResource(null);
+          }}
+          resourceName={pendingResource?.name}
+          isDarkMode={isDarkMode}
+          onSuccess={() => {
+            if (pendingResource) {
+              const res = pendingResource;
+              setPendingResource(null);
+              openResource(res);
+            }
+          }}
+        />
 
         {/* ─── Toast Notification ─── */}
         {toastMessage && (

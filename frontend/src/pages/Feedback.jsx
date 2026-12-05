@@ -160,7 +160,7 @@ export default function Feedback({
                 </h1>
               </div>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-2">
-                Your feedback shapes our study materials and software updates! Tell us what you think of UNITWISE.
+                Your feedback shapes our study materials and software updates! Tell us what you think of EduVault.
               </p>
             </div>
 
@@ -317,7 +317,7 @@ export default function Feedback({
                     <span className={`px-3 py-1 rounded-full text-xs font-semibold ${!user
                       ? "bg-slate-100 dark:bg-slate-800 text-slate-400"
                       : rating > 0
-                        ? "bg-[#e0f2fe] text-[#0284c7] dark:bg-sky-950/60 dark:text-sky-300"
+                        ? "bg-[#e0f2fe] text-[#0284c7]  "
                         : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400"
                       }`}>
                       {!user ? "Login to rate" : ratingLabels[hoverRating || rating]}
@@ -354,7 +354,7 @@ export default function Feedback({
                       }}
                       placeholder={
                         user
-                          ? "What do you like about UNITWISE? What features or study files would you like us to add? Feel free to write anything..."
+                          ? "What do you like about EduVault? What features or study files would you like us to add? Feel free to write anything..."
                           : "You must be signed in to write and submit feedback. Please sign in using the button above."
                       }
                       className={`w-full p-4 rounded-xl text-xs sm:text-sm border transition-all focus:outline-none focus:ring-2 resize-none ${!user
