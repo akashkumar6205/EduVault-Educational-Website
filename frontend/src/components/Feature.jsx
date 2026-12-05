@@ -100,7 +100,7 @@ function Feature() {
     <section
       id="features"
       ref={sectionRef}
-      className="relative bg-[#0d0d0d] px-6 py-28 text-white md:px-12 lg:px-20 border-t border-white/[0.06] overflow-hidden"
+      className="relative bg-[#0d0d0d] px-4 sm:px-6 py-16 sm:py-24 md:py-28 text-white md:px-12 lg:px-20 border-t border-white/[0.06] overflow-hidden"
     >
       {/* Subtle ambient lighting */}
       <div className="pointer-events-none absolute left-1/4 top-0 -translate-x-1/2 -translate-y-1/2 h-[380px] w-[500px] rounded-full bg-amber-500/[0.04] blur-3xl" />
@@ -141,11 +141,11 @@ function Feature() {
         </div>
 
         {/* ─── 3 Feature Cards (Reference Image 1) ─── */}
-        <div className="mt-16 grid grid-cols-1 gap-6 md:grid-cols-3">
+        <div className="mt-12 sm:mt-16 grid grid-cols-1 gap-5 sm:gap-6 md:grid-cols-2 lg:grid-cols-3">
           {features.map((feature, idx) => (
             <div
               key={feature.id}
-              className={`group relative flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#141414]/90 p-8 backdrop-blur-sm transition-all duration-700 ease-out hover:-translate-y-1.5 hover:border-amber-400/30 hover:bg-[#181818] hover:shadow-2xl hover:shadow-amber-500/[0.06] ${
+              className={`group relative flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#141414]/90 p-6 sm:p-8 backdrop-blur-sm transition-all duration-700 ease-out hover:-translate-y-1.5 hover:border-amber-400/30 hover:bg-[#181818] hover:shadow-2xl hover:shadow-amber-500/[0.06] ${
                 isVisible
                   ? "translate-y-0 opacity-100"
                   : "translate-y-12 opacity-0"

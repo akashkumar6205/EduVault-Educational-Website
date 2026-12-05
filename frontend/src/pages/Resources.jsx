@@ -13,6 +13,9 @@ import {
 } from "../services/api";
 import { downloadPdfFile } from "../utils/downloadHelper";
 import { rgpvUnitsMap } from "../utils/curriculumData";
+import AppHeader from "../components/AppHeader";
+import AppSidebar from "../components/AppSidebar";
+import MobileBottomNav from "../components/MobileBottomNav";
 
 export default function Resources({
   university = { code: "RGPV", name: "Rajiv Gandhi Proudyogiki Vishwavidyalaya" },
@@ -38,9 +41,7 @@ export default function Resources({
   const { isDarkMode: ctxDarkMode, toggleTheme: ctxToggleTheme } = useTheme();
   const isDarkMode = propIsDarkMode !== undefined ? propIsDarkMode : ctxDarkMode;
   const toggleTheme = onToggleTheme || ctxToggleTheme;
-  const [activeTab, setActiveTab] = useState("dashboard");
   const [searchQuery, setSearchQuery] = useState("");
-  const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [selectedResource, setSelectedResource] = useState(null);
   const [showPdfViewer, setShowPdfViewer] = useState(false);
   const [pdfLoading, setPdfLoading] = useState(true);
@@ -48,6 +49,7 @@ export default function Resources({
   const [loadingSyllabus, setLoadingSyllabus] = useState(false);
   const [bookmarkCount, setBookmarkCount] = useState(() => getBookmarkCount());
   const [toastMessage, setToastMessage] = useState("");
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const syllabusBookmarkId = `syllabus-${subject?.code || "BT101"}`;
   const [syllabusIsBookmarked, setSyllabusIsBookmarked] = useState(() =>
@@ -222,312 +224,138 @@ export default function Resources({
       }
     };
 
-    const displayName = user?.displayName || "Student User";
-    const displayEmail = user?.email || "student@eduvault.io";
-    const userInitial = displayName.charAt(0).toUpperCase() || "S";
-
     return (
-      <div className={`h-screen overflow-hidden ${isDarkMode ? "bg-slate-950 text-slate-100" : "bg-[#f8fafd] text-slate-800"} flex flex-col font-sans transition-colors duration-200`}>
-        {/* ─── Top Navbar ─── */}
-        <header className={`h-16 shrink-0 border-b px-6 flex items-center justify-between sticky top-0 z-30 transition-colors ${isDarkMode ? "bg-slate-900 border-slate-800" : "bg-white border-slate-100/90 shadow-[0_1px_3px_rgba(0,0,0,0.02)]"
-          }`}>
-          {/* Left: Brand Logo */}
-          <div className="flex items-center gap-3">
-            <button
-              onClick={onNavigateToDashboard}
-              className="flex items-center gap-0.5 text-xl tracking-tight cursor-pointer focus:outline-none"
-              title="Return to Dashboard"
-            >
-              <span className={`font-black ${isDarkMode ? "text-white" : "text-slate-900"}`}>Edu</span>
-              <span className="font-extrabold text-[#0284c7]">Vault</span>
-            </button>
-          </div>
-
-          {/* Center: Search input */}
-          <div className="flex-1 max-w-lg mx-6 hidden sm:block">
-            <div className="relative">
-              <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-              </span>
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search resources (notes, pyq, syllabus)..."
-                className={`w-full pl-10 pr-4 py-2 rounded-full text-xs sm:text-sm transition-all focus:outline-none focus:ring-2 focus:ring-[#0284c7]/30 ${isDarkMode
-                  ? "bg-slate-800/80 border-slate-700 text-slate-200 placeholder-slate-400 focus:bg-slate-800"
-                  : "bg-white border border-slate-200 text-slate-700 placeholder-slate-400 shadow-xs focus:border-[#0284c7]/50"
-                  }`}
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery("")}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600"
-                >
-                  ✕
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Right Action Icons */}
-          <div className="flex items-center gap-2 sm:gap-2.5">
-            {/* Bookmark Navigation Icon */}
-            <button
-              onClick={onNavigateToBookmark}
-              className={`p-2 rounded-full border transition-colors cursor-pointer relative ${isDarkMode
-                ? "border-slate-700 text-slate-300 hover:bg-slate-800"
-                : "border-slate-200 text-slate-600 hover:bg-slate-50"
-                }`}
-              title="Saved Bookmarks"
-            >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
-              </svg>
-              {bookmarkCount > 0 && (
-                <span className="absolute -top-1 -right-1 bg-[#0284c7] text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
-                  {bookmarkCount}
-                </span>
-              )}
-            </button>
-
-            {/* Theme Mode Toggle Button */}
-            <button
-              onClick={toggleTheme}
-              className={`p-2 rounded-full border transition-colors cursor-pointer ${isDarkMode
-                ? "border-slate-700 text-amber-300 hover:bg-slate-800"
-                : "border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-700"
-                }`}
-              title="Toggle Theme"
-            >
-              {isDarkMode ? (
-                <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                  <path fillRule="evenodd" d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z" clipRule="evenodd" />
-                </svg>
-              ) : (
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-                </svg>
-              )}
-            </button>
-
-            {/* User profile avatar / dropdown */}
-            <div className="relative">
-              <button
-                onClick={() => setShowProfileMenu(!showProfileMenu)}
-                className="flex items-center justify-center h-8 w-8 rounded-full overflow-hidden border border-slate-300 ring-2 ring-transparent hover:ring-[#0284c7]/40 transition-all cursor-pointer bg-slate-900 text-white"
-              >
-                {user?.photoURL ? (
-                  <img
-                    src={user.photoURL}
-                    alt={displayName}
-                    className="w-full h-full object-cover"
-                    referrerPolicy="no-referrer"
-                  />
-                ) : (
-                  <span className="text-xs font-bold">{userInitial}</span>
-                )}
-              </button>
-
-              {/* Profile Dropdown */}
-              {showProfileMenu && (
-                <div className={`absolute right-0 mt-2 w-56 rounded-xl border py-2 shadow-xl z-50 animate-fade-in ${isDarkMode ? "bg-slate-900 border-slate-800 text-slate-200" : "bg-white border-slate-100 text-slate-800"
-                  }`}>
-                  <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-800">
-                    <p className="text-xs font-semibold truncate">{displayName}</p>
-                    <p className="text-[11px] text-slate-400 truncate">{displayEmail}</p>
-                  </div>
-
-                  <button
-                    onClick={() => {
-                      setShowProfileMenu(false);
-                      onNavigateToHome?.();
-                    }}
-                    className="w-full text-left px-4 py-2 text-xs flex items-center gap-2 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                  >
-                    <svg className="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-                    </svg>
-                    Home Page
-                  </button>
-
-                  <div className="border-t border-slate-100 dark:border-slate-800 my-1"></div>
-
-                  <button
-                    onClick={() => {
-                      setShowProfileMenu(false);
-                      logout();
-                    }}
-                    className="w-full text-left px-4 py-2 text-xs flex items-center gap-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors cursor-pointer"
-                  >
-                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                    </svg>
-                    Sign Out
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </header>
+      <div className={`min-h-screen ${isDarkMode ? "bg-slate-950 text-slate-100" : "bg-[#f8fafd] text-slate-800"} flex flex-col font-sans transition-colors duration-200`}>
+        {/* ─── Top Responsive Navbar ─── */}
+        <AppHeader
+          onNavigateToDashboard={onNavigateToDashboard}
+          onNavigateToHome={onNavigateToHome}
+          isMobileMenuOpen={isMobileMenuOpen}
+          onToggleMobileMenu={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="Search resources (notes, pyq, syllabus)..."
+          isDarkMode={isDarkMode}
+          onToggleTheme={toggleTheme}
+          user={user}
+          logout={logout}
+          badgeText={`${university?.code} · ${subject?.code || subject?.name}`}
+        />
 
         {/* ─── Main Shell: Left Sidebar + Content Area ─── */}
         <div className="flex-1 flex overflow-hidden">
-          {/* Left Sidebar */}
-          <aside className={`w-56 lg:w-64 border-r flex flex-col justify-between py-6 px-3 shrink-0 overflow-y-auto transition-colors ${isDarkMode ? "bg-slate-900/60 border-slate-800" : "bg-white border-slate-100"
-            }`}>
-            <div className="space-y-1.5">
-              {/* Dashboard Navigation */}
-              <button
-                onClick={onNavigateToDashboard}
-                className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all text-left bg-[#e0f2fe]/70 text-[#0284c7] border-l-4 border-[#0284c7] cursor-pointer"
-              >
-                <svg className="w-4 h-4 text-[#0284c7]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
-                </svg>
-                <span>Dashboard</span>
-              </button>
-
-              {/* Bookmark */}
-              <button
-                onClick={() => {
-                  if (onNavigateToBookmark) onNavigateToBookmark();
-                  else setActiveTab("saved");
-                }}
-                className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-sm font-medium transition-all text-left text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-800/50 cursor-pointer"
-              >
-                <div className="flex items-center gap-3">
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
-                  </svg>
-                  <span>Bookmark</span>
-                </div>
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                  {bookmarkCount}
-                </span>
-              </button>
-
-              {/* Rate & Feedback */}
-              <button
-                onClick={() => {
-                  setActiveTab("feedback");
-                  onNavigateToFeedback?.();
-                }}
-                className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-all text-left text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-800/50 cursor-pointer"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-                </svg>
-                <span>Rate & Feedback</span>
-              </button>
-
-              {/* Settings */}
-              <button
-                onClick={onNavigateToSettings}
-                className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-all text-left text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-800/50 cursor-pointer"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-                <span>Settings</span>
-              </button>
-            </div>
-
-            {/* Bottom Back Navigation Shortcuts */}
-            <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2 px-2">
-              <button
-                onClick={onNavigateToSubject}
-                className="w-full flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-[#0284c7] transition-colors py-1 cursor-pointer"
-              >
-                <svg className="w-3.5 h-3.5 text-[#0284c7]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                </svg>
-                <span>Back to Subjects</span>
-              </button>
-
-              <button
-                onClick={onNavigateToSemester}
-                className="w-full flex items-center gap-2 text-[11px] font-medium text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors py-1 cursor-pointer"
-              >
-                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                </svg>
-                <span>Change Semester</span>
-              </button>
-
-              <button
-                onClick={onNavigateToBranch}
-                className="w-full flex items-center gap-2 text-[11px] font-medium text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors py-1 cursor-pointer"
-              >
-                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-                </svg>
-                <span>Change Branch</span>
-              </button>
-
-              <button
-                onClick={onNavigateToDashboard}
-                className="w-full flex items-center gap-2 text-[11px] font-medium text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors py-1 cursor-pointer"
-              >
-                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-                </svg>
-                <span>Change University</span>
-              </button>
-            </div>
-          </aside>
+          {/* Left Sidebar (Desktop + Mobile Drawer) */}
+          <AppSidebar
+            isMobileOpen={isMobileMenuOpen}
+            onCloseMobile={() => setIsMobileMenuOpen(false)}
+            activeTab="dashboard"
+            bookmarkCount={bookmarkCount}
+            onNavigateToDashboard={onNavigateToDashboard}
+            onNavigateToBookmark={onNavigateToBookmark}
+            onNavigateToFeedback={onNavigateToFeedback}
+            onNavigateToSettings={onNavigateToSettings}
+            backShortcuts={[
+              {
+                label: "Back to Subjects",
+                onClick: onNavigateToSubject,
+                primary: true,
+              },
+              {
+                label: "Change Semester",
+                onClick: onNavigateToSemester,
+                primary: false,
+              },
+              {
+                label: "Change Branch",
+                onClick: onNavigateToBranch,
+                primary: false,
+              },
+              {
+                label: "Change University",
+                onClick: onNavigateToDashboard,
+                primary: false,
+              },
+            ]}
+            isDarkMode={isDarkMode}
+          />
 
           {/* Main Content Area */}
-          <main className="flex-1 overflow-y-auto px-6 lg:px-12 py-8">
+          <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-12 py-6 sm:py-8 pb-24 md:pb-8">
+            {/* Mobile Search Input */}
+            <div className="sm:hidden mb-5">
+              <div className="relative">
+                <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                  </svg>
+                </span>
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search resources (notes, pyq, syllabus)..."
+                  className={`w-full pl-10 pr-8 py-2 rounded-full text-xs border transition-all focus:outline-none focus:ring-2 focus:ring-[#0284c7]/30 ${isDarkMode
+                    ? "bg-slate-800/80 border-slate-700 text-slate-200 placeholder-slate-400 focus:bg-slate-800"
+                    : "bg-white border-slate-200 text-slate-700 placeholder-slate-400 shadow-xs focus:border-[#0284c7]/50"
+                    }`}
+                />
+                {searchQuery && (
+                  <button
+                    onClick={() => setSearchQuery("")}
+                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+            </div>
+
             {/* Breadcrumb Steps */}
-            <div className="flex flex-wrap items-center gap-2 text-xs mb-6">
+            <div className="flex items-center gap-2 text-xs overflow-x-auto no-scrollbar py-1 whitespace-nowrap mb-6">
               <button
                 onClick={onNavigateToDashboard}
-                className="text-slate-600 dark:text-slate-300 font-semibold hover:text-[#0284c7] transition-colors cursor-pointer"
+                className="text-slate-600 dark:text-slate-300 font-semibold hover:text-[#0284c7] transition-colors cursor-pointer shrink-0"
               >
                 {university.code || "University"}
               </button>
-              <span className="text-slate-300">›</span>
+              <span className="text-slate-300 shrink-0">›</span>
               <button
                 onClick={onNavigateToCourses}
-                className="text-slate-600 dark:text-slate-300 font-semibold hover:text-[#0284c7] transition-colors cursor-pointer"
+                className="text-slate-600 dark:text-slate-300 font-semibold hover:text-[#0284c7] transition-colors cursor-pointer shrink-0"
               >
                 {course.code || "Course"}
               </button>
-              <span className="text-slate-300">›</span>
+              <span className="text-slate-300 shrink-0">›</span>
               <button
                 onClick={onNavigateToBranch}
-                className="text-slate-600 dark:text-slate-300 font-semibold hover:text-[#0284c7] transition-colors cursor-pointer"
+                className="text-slate-600 dark:text-slate-300 font-semibold hover:text-[#0284c7] transition-colors cursor-pointer shrink-0"
               >
                 {branch.code || "Branch"}
               </button>
-              <span className="text-slate-300">›</span>
+              <span className="text-slate-300 shrink-0">›</span>
               <button
                 onClick={onNavigateToSemester}
-                className="text-slate-600 dark:text-slate-300 font-semibold hover:text-[#0284c7] transition-colors cursor-pointer"
+                className="text-slate-600 dark:text-slate-300 font-semibold hover:text-[#0284c7] transition-colors cursor-pointer shrink-0"
               >
                 {semester.name || "Semester"}
               </button>
-              <span className="text-slate-300">›</span>
+              <span className="text-slate-300 shrink-0">›</span>
               <button
                 onClick={onNavigateToSubject}
-                className="text-slate-600 dark:text-slate-300 font-semibold hover:text-[#0284c7] transition-colors cursor-pointer"
+                className="text-slate-600 dark:text-slate-300 font-semibold hover:text-[#0284c7] transition-colors cursor-pointer shrink-0"
               >
                 {subject.code || subject.name || "Subject"}
               </button>
-              <span className="text-slate-300">›</span>
-              <span className="bg-[#e0f2fe] text-[#0284c7] font-bold px-3 py-1 rounded-full shadow-xs">
+              <span className="text-slate-300 shrink-0">›</span>
+              <span className="bg-[#e0f2fe] text-[#0284c7] font-bold px-3 py-1 rounded-full shadow-xs shrink-0">
                 Resources
               </span>
             </div>
 
             {/* Selected Path Banner Pill */}
-            <div className="inline-flex items-center gap-2 rounded-full border border-sky-200 dark:border-sky-900/50 bg-[#e0f2fe]/60 px-4 py-1.5 mb-6 text-xs text-[#0284c7] font-semibold">
-              <span className="w-2 h-2 rounded-full bg-[#0284c7] animate-pulse" />
-              <span>
+            <div className="inline-flex items-center gap-2 rounded-full border border-sky-200 dark:border-sky-900/50 bg-[#e0f2fe]/60 px-3.5 sm:px-4 py-1.5 mb-6 text-xs text-[#0284c7] font-semibold max-w-full truncate">
+              <span className="w-2 h-2 rounded-full bg-[#0284c7] animate-pulse shrink-0" />
+              <span className="truncate">
                 {university.code} • {course.code} • {branch.code} • {semester.name} • {subject.code ? `${subject.code} - ` : ""}{subject.name}
               </span>
             </div>
@@ -535,7 +363,7 @@ export default function Resources({
             {/* Section Heading */}
             <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
               <div>
-                <h1 className={`text-2xl font-bold tracking-tight ${isDarkMode ? "text-white" : "text-slate-900"}`}>
+                <h1 className={`text-xl sm:text-2xl font-bold tracking-tight ${isDarkMode ? "text-white" : "text-slate-900"}`}>
                   Select Resource
                 </h1>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -576,7 +404,7 @@ export default function Resources({
             )}
 
             {/* ─── 4 Resources Cards Grid (Medium Card Size) ─── */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 max-w-5xl">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 max-w-5xl">
               {filteredResources.map((res) => {
                 const isSyllabusCard = res.id === "syllabus";
 
@@ -643,18 +471,18 @@ export default function Resources({
         {showPdfViewer && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 md:p-6 bg-black/75 backdrop-blur-xs animate-fade-in">
             <div
-              className={`w-full max-w-5xl h-[92vh] flex flex-col rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden border ${isDarkMode ? "bg-slate-900 border-slate-800 text-slate-100" : "bg-white border-slate-100 text-slate-800"
+              className={`w-full max-w-5xl h-[90dvh] sm:h-[92vh] flex flex-col rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden border ${isDarkMode ? "bg-slate-900 border-slate-800 text-slate-100" : "bg-white border-slate-100 text-slate-800"
                 }`}
             >
               {/* Modal Header */}
-              <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-slate-100 dark:border-slate-800 shrink-0 bg-slate-50/70 dark:bg-slate-900/70">
-                <div className="flex items-center gap-3 overflow-hidden">
-                  <div className="w-9 h-9 rounded-xl bg-sky-50 dark:bg-sky-950/70 border border-sky-200 dark:border-sky-800 flex items-center justify-center text-[#0284c7] shrink-0">
-                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <div className="flex items-center justify-between gap-2 px-3 sm:px-6 py-3 sm:py-3.5 border-b border-slate-100 dark:border-slate-800 shrink-0 bg-slate-50/70 dark:bg-slate-900/70">
+                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 overflow-hidden">
+                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-sky-50 dark:bg-sky-950/70 border border-sky-200 dark:border-sky-800 flex items-center justify-center text-[#0284c7] shrink-0">
+                    <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
                     </svg>
                   </div>
-                  <div className="truncate">
+                  <div className="min-w-0 truncate">
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-sky-100 dark:bg-sky-950 text-[#0284c7] dark:text-sky-300">
                         {subject.code || "PDF"}
@@ -762,13 +590,24 @@ export default function Resources({
 
         {/* ─── Toast Notification ─── */}
         {toastMessage && (
-          <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 bg-slate-900 text-white dark:bg-white dark:text-slate-900 px-4 py-3 rounded-xl shadow-2xl text-xs font-semibold animate-bounce">
-            <svg className="w-4 h-4 text-emerald-400 dark:text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <div className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 flex items-center gap-2 bg-slate-900 text-white dark:bg-white dark:text-slate-900 px-4 py-3 rounded-xl shadow-2xl text-xs font-semibold animate-bounce max-w-[calc(100vw-2rem)]">
+            <svg className="w-4 h-4 shrink-0 text-emerald-400 dark:text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
             </svg>
-            <span>{toastMessage}</span>
+            <span className="truncate">{toastMessage}</span>
           </div>
         )}
+
+        {/* ─── Mobile Bottom Navigation Bar ─── */}
+        <MobileBottomNav
+          activeTab="dashboard"
+          bookmarkCount={bookmarkCount}
+          onNavigateToDashboard={onNavigateToDashboard}
+          onNavigateToBookmark={onNavigateToBookmark}
+          onNavigateToFeedback={onNavigateToFeedback}
+          onNavigateToSettings={onNavigateToSettings}
+          isDarkMode={isDarkMode}
+        />
       </div>
     );
   }

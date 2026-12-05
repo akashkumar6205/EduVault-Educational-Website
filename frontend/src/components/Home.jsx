@@ -323,7 +323,7 @@ function Home({ onNavigateToDashboard }) {
         )}
 
         {/* ─── Hero Content ─── */}
-        <div className="relative z-10 flex min-h-[calc(100vh-88px)] items-center px-4 sm:px-8 md:px-12 lg:px-20 py-12 sm:py-20">
+        <div className="relative z-10 flex min-h-[calc(100vh-88px)] items-center px-4 sm:px-8 md:px-12 lg:px-20 py-12 pb-20 sm:py-20 sm:pb-24">
           <div
             className={`max-w-2xl transition-all duration-1000 ease-out ${isVisible ? "translate-y-0 opacity-100" : "translate-y-8 opacity-0"
               }`}

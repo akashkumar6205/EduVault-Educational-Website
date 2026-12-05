@@ -60,7 +60,7 @@ function How_it_work() {
     <section
       id="how-it-works"
       ref={sectionRef}
-      className="relative px-6 py-28 md:px-12 lg:px-20 overflow-hidden"
+      className="relative px-4 sm:px-6 py-16 sm:py-24 md:py-28 md:px-12 lg:px-20 overflow-hidden"
       style={{ background: "linear-gradient(180deg, #faf9f7 0%, #f5f3ef 100%)" }}
     >
       <div>
@@ -91,14 +91,14 @@ function How_it_work() {
         ))}
       </div>
 
-      <div className="relative mx-auto max-w-4xl">
+      <div className="relative mx-auto max-w-4xl mt-12 md:mt-16">
 
         {/* ─── Zigzag Path + Cards ─── */}
         <div className="relative">
           {/* Central vertical dashed connector */}
           <div className="hidden md:block absolute left-1/2 top-0 bottom-0 -translate-x-1/2 w-px border-l-2 border-dashed border-slate-300/60" />
 
-          <div className="flex flex-col gap-16 md:gap-24">
+          <div className="flex flex-col gap-12 sm:gap-16 md:gap-24">
             {steps.map((step, idx) => (
               <div
                 key={step.num}
@@ -124,7 +124,7 @@ function How_it_work() {
                 <div className="hidden md:block md:w-1/2" />
 
                 {/* ─── Sticky Note Card ─── */}
-                <div className="md:w-1/2 flex justify-center">
+                <div className="w-full md:w-1/2 flex justify-center px-3 sm:px-0">
                   <div
                     className={`group relative max-w-xs w-full rounded-xl p-6 pb-7 shadow-xl transition-all duration-500 hover:scale-105 hover:shadow-2xl cursor-default ${step.cardBg} ${step.tilt}`}
                     style={{

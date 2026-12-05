@@ -5,17 +5,17 @@ import {
   getBookmarks,
   removeBookmark,
   clearAllBookmarks,
-  addBookmark,
 } from "../utils/bookmarkStorage";
 import { downloadPdfFile } from "../utils/downloadHelper";
+import AppHeader from "./AppHeader";
+import AppSidebar from "./AppSidebar";
+import MobileBottomNav from "./MobileBottomNav";
 
 export default function Bookmark({
   onNavigateToDashboard,
   onNavigateToSettings,
   onNavigateToFeedback,
   onNavigateToHome,
-  onNavigateToResources,
-  onNavigateToUnit,
   isDarkMode: propIsDarkMode,
   onToggleTheme,
 }) {
@@ -27,9 +27,9 @@ export default function Bookmark({
   const [bookmarks, setBookmarks] = useState([]);
   const [activeTab, setActiveTab] = useState("all"); // "all", "notes", "pyq", "important"
   const [searchQuery, setSearchQuery] = useState("");
-  const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [selectedItem, setSelectedItem] = useState(null); // For modal preview
   const [toastMessage, setToastMessage] = useState("");
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   // Sync bookmarks from localStorage & listen for changes
   const loadBookmarks = () => {
@@ -72,31 +72,6 @@ export default function Bookmark({
     }
   };
 
-  const displayName = user?.displayName || "Student User";
-  const displayEmail = user?.email || "student@eduvault.io";
-  const userInitial = displayName.charAt(0).toUpperCase() || "S";
-
-  // Filter bookmarks by search
-  const safeBookmarks = Array.isArray(bookmarks) ? bookmarks : [];
-  const filtered = safeBookmarks.filter((b) => {
-    const q = searchQuery.toLowerCase();
-    const matchesSearch =
-      b.title?.toLowerCase().includes(q) ||
-      b.subject?.toLowerCase().includes(q) ||
-      b.subjectCode?.toLowerCase().includes(q) ||
-      b.description?.toLowerCase().includes(q) ||
-      b.categoryLabel?.toLowerCase().includes(q) ||
-      b.type?.toLowerCase().includes(q) ||
-      b.unit?.toLowerCase().includes(q);
-    return matchesSearch;
-  });
-
-  // Divide into separate sections
-  const syllabusBookmarks = filtered.filter((b) => b.type === "syllabus");
-  const notesBookmarks = filtered.filter((b) => b.type === "notes");
-  const pyqBookmarks = filtered.filter((b) => b.type === "pyq");
-  const importantBookmarks = filtered.filter((b) => b.type === "important");
-
   // Counter totals
   const totalCount = safeBookmarks.length;
   const syllabusCount = syllabusBookmarks.length;
@@ -112,264 +87,97 @@ export default function Bookmark({
     >
       {/* ─── Toast Notification ─── */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 bg-slate-900 text-white dark:bg-white dark:text-slate-900 px-4 py-3 rounded-xl shadow-2xl text-xs font-semibold animate-bounce">
-          <svg className="w-4 h-4 text-emerald-400 dark:text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <div className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 flex items-center gap-2 bg-slate-900 text-white dark:bg-white dark:text-slate-900 px-4 py-3 rounded-xl shadow-2xl text-xs font-semibold animate-bounce max-w-[calc(100vw-2rem)]">
+          <svg className="w-4 h-4 shrink-0 text-emerald-400 dark:text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
           </svg>
-          <span>{toastMessage}</span>
+          <span className="truncate">{toastMessage}</span>
         </div>
       )}
 
-      {/* ─── Top Navbar ─── */}
-      <header
-        className={`h-16 border-b px-6 flex items-center justify-between sticky top-0 z-30 transition-colors ${
-          isDarkMode
-            ? "bg-slate-900 border-slate-800"
-            : "bg-white border-slate-100/90 shadow-[0_1px_3px_rgba(0,0,0,0.02)]"
-        }`}
-      >
-        {/* Left: Brand Logo */}
-        <div className="flex items-center gap-3">
-          <button
-            onClick={onNavigateToDashboard}
-            className="flex items-center gap-0.5 text-xl tracking-tight cursor-pointer focus:outline-none"
-            title="Return to Dashboard"
-          >
-            <span className={`font-black ${isDarkMode ? "text-white" : "text-slate-900"}`}>Edu</span>
-            <span className="font-extrabold text-[#0284c7]">Vault</span>
-            <span className="w-1.5 h-1.5 rounded-full bg-[#0284c7] inline-block ml-0.5" />
-          </button>
-          <div className="hidden sm:flex items-center gap-2 border-l border-slate-200 dark:border-slate-800 pl-3">
-            <span className="text-[11px] font-bold text-[#0284c7] bg-sky-50 dark:bg-sky-950/70 border border-sky-200/60 dark:border-sky-800/60 px-2 py-0.5 rounded-md">
-              RGPV
-            </span>
-            <span className="text-xs text-slate-400 font-medium hidden md:inline">Bookmarks Library</span>
-          </div>
-        </div>
-
-        {/* Center: Search input */}
-        <div className="flex-1 max-w-md mx-6 hidden sm:block">
-          <div className="relative">
-            <svg
-              className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-            <input
-              type="text"
-              placeholder="Search saved notes, PYQs, questions..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className={`w-full pl-10 pr-4 py-2 text-xs rounded-xl border focus:outline-none focus:ring-2 focus:ring-[#0284c7]/20 transition-all ${
-                isDarkMode
-                  ? "bg-slate-800/80 border-slate-700 text-slate-200 placeholder-slate-500 focus:border-[#0284c7]"
-                  : "bg-slate-50 border-slate-200 text-slate-800 placeholder-slate-400 focus:bg-white focus:border-[#0284c7]"
-              }`}
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-              >
-                ✕
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Right Actions */}
-        <div className="flex items-center gap-3">
-          {/* Theme Toggle Button */}
-          <button
-            onClick={toggleTheme}
-            className={`p-2 rounded-xl border transition-colors cursor-pointer ${
-              isDarkMode
-                ? "border-slate-800 hover:bg-slate-800 text-amber-400"
-                : "border-slate-100 hover:bg-slate-50 text-slate-600"
-            }`}
-            title={isDarkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
-          >
-            {isDarkMode ? (
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 3v1m0 16v1m9-9h-1M4 9H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
-              </svg>
-            ) : (
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-              </svg>
-            )}
-          </button>
-
-          {/* User Profile */}
-          <div className="relative">
-            <button
-              onClick={() => setShowProfileMenu(!showProfileMenu)}
-              className="flex items-center gap-2 p-1 pl-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-            >
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-[#0284c7] to-sky-400 flex items-center justify-center text-white font-bold text-xs shadow-xs">
-                {userInitial}
-              </div>
-              <div className="hidden lg:block text-left text-xs pr-1">
-                <p className="font-semibold text-slate-800 dark:text-slate-200 leading-none">{displayName}</p>
-                <p className="text-[10px] text-slate-400 leading-none mt-1">Student</p>
-              </div>
-            </button>
-
-            {/* Profile Dropdown Menu */}
-            {showProfileMenu && (
-              <div
-                className={`absolute right-0 mt-2 w-56 rounded-2xl shadow-xl border py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150 ${
-                  isDarkMode ? "bg-slate-900 border-slate-800" : "bg-white border-slate-100"
-                }`}
-              >
-                <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-800">
-                  <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">{displayName}</p>
-                  <p className="text-[11px] text-slate-400 truncate">{displayEmail}</p>
-                </div>
-                <button
-                  onClick={() => {
-                    setShowProfileMenu(false);
-                    onNavigateToDashboard();
-                  }}
-                  className="w-full px-4 py-2 text-left text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
-                >
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-                  </svg>
-                  <span>Dashboard</span>
-                </button>
-                <button
-                  onClick={() => {
-                    setShowProfileMenu(false);
-                    onNavigateToSettings();
-                  }}
-                  className="w-full px-4 py-2 text-left text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer"
-                >
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                  </svg>
-                  <span>Settings</span>
-                </button>
-                <div className="border-t border-slate-100 dark:border-slate-800 my-1" />
-                <button
-                  onClick={async () => {
-                    setShowProfileMenu(false);
-                    await logout();
-                    if (onNavigateToHome) onNavigateToHome();
-                  }}
-                  className="w-full px-4 py-2 text-left text-xs text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 flex items-center gap-2 cursor-pointer"
-                >
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                  </svg>
-                  <span>Log out</span>
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </header>
+      {/* ─── Top Responsive Navbar ─── */}
+      <AppHeader
+        onNavigateToDashboard={onNavigateToDashboard}
+        onNavigateToHome={onNavigateToHome}
+        isMobileMenuOpen={isMobileMenuOpen}
+        onToggleMobileMenu={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search saved notes, PYQs, questions..."
+        isDarkMode={isDarkMode}
+        onToggleTheme={toggleTheme}
+        user={user}
+        logout={logout}
+        badgeText="Bookmarks Library"
+      />
 
       {/* ─── Body Layout: Left Sidebar + Main Content ─── */}
       <div className="flex-1 flex overflow-hidden">
-        {/* Left Sidebar Navigation */}
-        <aside
-          className={`w-64 border-r flex flex-col justify-between p-4 md:flex transition-colors shrink-0 ${
-            isDarkMode ? "bg-slate-900 border-slate-800" : "bg-white border-slate-100"
-          }`}
-        >
-          <div className="space-y-1.5">
-            {/* Dashboard */}
-            <button
-              onClick={onNavigateToDashboard}
-              className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-all text-left text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-800/50 cursor-pointer"
-            >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
-              </svg>
-              <span>Dashboard</span>
-            </button>
-
-            {/* Bookmark (ACTIVE!) */}
-            <button
-              className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-sm font-semibold transition-all text-left border-l-4 border-[#0284c7] cursor-pointer ${
-                isDarkMode
-                  ? "bg-[#0284c7]/20 text-[#38bdf8]"
-                  : "bg-[#e0f2fe]/80 text-[#0284c7]"
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
-                </svg>
-                <span>Bookmark</span>
-              </div>
-              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#0284c7] text-white">
-                {totalCount}
-              </span>
-            </button>
-
-            {/* Rate & Feedback */}
-            <button
-              onClick={onNavigateToFeedback}
-              className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-all text-left text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-800/50 cursor-pointer"
-            >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-              </svg>
-              <span>Rate & Feedback</span>
-            </button>
-
-            {/* Settings */}
-            <button
-              onClick={onNavigateToSettings}
-              className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-all text-left text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-800/50 cursor-pointer"
-            >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
-              <span>Settings</span>
-            </button>
-          </div>
-
-          {/* Quick Shortcuts */}
-          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 px-2 space-y-2">
-            {totalCount > 0 && (
-              <button
-                onClick={handleClearAll}
-                className="w-full flex items-center gap-2 text-[11px] font-medium text-slate-400 hover:text-rose-500 transition-colors py-1 cursor-pointer"
-                title="Clear all saved bookmarks"
-              >
-                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                </svg>
-                <span>Clear All Bookmarks</span>
-              </button>
-            )}
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="text-[11px] text-slate-400">Sync Online</span>
-            </div>
-          </div>
-        </aside>
+        {/* Left Sidebar (Desktop + Mobile Drawer) */}
+        <AppSidebar
+          isMobileOpen={isMobileMenuOpen}
+          onCloseMobile={() => setIsMobileMenuOpen(false)}
+          activeTab="bookmark"
+          bookmarkCount={totalCount}
+          onNavigateToDashboard={onNavigateToDashboard}
+          onNavigateToBookmark={() => {}}
+          onNavigateToFeedback={onNavigateToFeedback}
+          onNavigateToSettings={onNavigateToSettings}
+          backShortcuts={[
+            {
+              label: "Back to Dashboard",
+              onClick: onNavigateToDashboard,
+              primary: true,
+            },
+          ]}
+          isDarkMode={isDarkMode}
+        />
 
         {/* ─── Main Content Area ─── */}
-        <main className="flex-1 overflow-y-auto px-6 lg:px-12 py-8">
+        <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-12 py-6 sm:py-8 pb-24 md:pb-8">
+          {/* Mobile Search Input */}
+          <div className="sm:hidden mb-5">
+            <div className="relative">
+              <svg
+                className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              <input
+                type="text"
+                placeholder="Search saved notes, PYQs, questions..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className={`w-full pl-10 pr-8 py-2 text-xs rounded-full border focus:outline-none focus:ring-2 focus:ring-[#0284c7]/20 transition-all ${
+                  isDarkMode
+                    ? "bg-slate-800/80 border-slate-700 text-slate-200 placeholder-slate-500 focus:border-[#0284c7]"
+                    : "bg-white border-slate-200 text-slate-800 placeholder-slate-400 shadow-xs focus:border-[#0284c7]"
+                }`}
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+          </div>
+
           {/* Breadcrumb Steps */}
-          <div className="flex flex-wrap items-center gap-2 text-xs mb-6">
+          <div className="flex items-center gap-2 text-xs overflow-x-auto no-scrollbar py-1 whitespace-nowrap mb-6">
             <button
               onClick={onNavigateToDashboard}
-              className="text-slate-600 dark:text-slate-300 font-semibold hover:text-[#0284c7] transition-colors cursor-pointer"
+              className="text-slate-600 dark:text-slate-300 font-semibold hover:text-[#0284c7] transition-colors cursor-pointer shrink-0"
             >
               Dashboard
             </button>
-            <span className="text-slate-300">›</span>
-            <span className="bg-[#e0f2fe] text-[#0284c7] font-bold px-3 py-1 rounded-full shadow-xs">
+            <span className="text-slate-300 shrink-0">›</span>
+            <span className="bg-[#e0f2fe] text-[#0284c7] font-bold px-3 py-1 rounded-full shadow-xs shrink-0">
               Bookmark
             </span>
           </div>
@@ -377,7 +185,7 @@ export default function Bookmark({
           {/* Page Heading & Metrics */}
           <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h1 className={`text-2xl font-bold tracking-tight ${isDarkMode ? "text-white" : "text-slate-900"}`}>
+              <h1 className={`text-xl sm:text-2xl font-bold tracking-tight ${isDarkMode ? "text-white" : "text-slate-900"}`}>
                 Saved Bookmarks
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -385,7 +193,7 @@ export default function Bookmark({
               </p>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
               {totalCount > 0 && (
                 <button
                   onClick={handleClearAll}
@@ -499,7 +307,7 @@ export default function Bookmark({
             {/* Important Questions */}
             <button
               onClick={() => setActiveTab("important")}
-              className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+              className={`col-span-2 sm:col-span-1 p-4 rounded-2xl border text-left transition-all cursor-pointer ${
                 activeTab === "important"
                   ? "ring-2 ring-amber-500 border-amber-500 bg-amber-500/10"
                   : isDarkMode
@@ -972,15 +780,15 @@ export default function Bookmark({
 
       {/* ─── Item Preview Modal ─── */}
       {selectedItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
           <div
-            className={`w-full max-w-xl rounded-3xl p-6 sm:p-8 shadow-2xl border ${
+            className={`w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-2xl border ${
               isDarkMode ? "bg-slate-900 border-slate-800" : "bg-white border-slate-100"
             }`}
           >
             {/* Modal Header */}
             <div className="flex items-start justify-between gap-4 mb-4">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <span
                   className={`text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-lg border ${
                     selectedItem.type === "syllabus"
@@ -1000,14 +808,14 @@ export default function Bookmark({
               </div>
               <button
                 onClick={() => setSelectedItem(null)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
                 ✕
               </button>
             </div>
 
             {/* Modal Content */}
-            <h3 className={`text-xl font-bold ${isDarkMode ? "text-white" : "text-slate-900"}`}>
+            <h3 className={`text-lg sm:text-xl font-bold ${isDarkMode ? "text-white" : "text-slate-900"}`}>
               {selectedItem.title}
             </h3>
 
@@ -1030,7 +838,7 @@ export default function Bookmark({
             </p>
 
             {/* Extra highlights */}
-            <div className="grid grid-cols-2 gap-3 mb-6 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6 text-xs">
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
                 <p className="text-[10px] text-slate-400 uppercase font-semibold">Author / Source</p>
                 <p className="font-bold text-slate-800 dark:text-slate-200 mt-0.5">
@@ -1090,6 +898,16 @@ export default function Bookmark({
           </div>
         </div>
       )}
+      {/* ─── Mobile Bottom Navigation Bar ─── */}
+      <MobileBottomNav
+        activeTab="bookmark"
+        bookmarkCount={totalCount}
+        onNavigateToDashboard={onNavigateToDashboard}
+        onNavigateToBookmark={() => {}}
+        onNavigateToFeedback={onNavigateToFeedback}
+        onNavigateToSettings={onNavigateToSettings}
+        isDarkMode={isDarkMode}
+      />
     </div>
   );
 }
