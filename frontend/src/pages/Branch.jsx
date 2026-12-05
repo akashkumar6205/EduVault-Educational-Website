@@ -4,7 +4,6 @@ import { useTheme } from "../context/ThemeContext";
 import { getBookmarkCount } from "../utils/bookmarkStorage";
 import AppHeader from "../components/AppHeader";
 import AppSidebar from "../components/AppSidebar";
-import MobileBottomNav from "../components/MobileBottomNav";
 
 export default function Branch({
   university = { code: "RGPV", name: "Rajiv Gandhi Proudyogiki Vishwavidyalaya" },
@@ -142,7 +141,7 @@ export default function Branch({
         />
 
         {/* Main Content Area */}
-        <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-12 py-6 sm:py-8 pb-24 md:pb-8">
+        <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-12 py-6 sm:py-8">
           {/* Mobile Search Input */}
           <div className="sm:hidden mb-5">
             <div className="relative">
@@ -206,12 +205,7 @@ export default function Branch({
           </div>
 
           {/* Selected Course Banner Pill */}
-          <div className="inline-flex items-center gap-2 rounded-full border border-sky-200 dark:border-sky-900/50 bg-[#e0f2fe]/60 px-3.5 sm:px-4 py-1.5 mb-6 text-xs text-[#0284c7] font-semibold max-w-full truncate">
-            <span className="w-2 h-2 rounded-full bg-[#0284c7] animate-pulse shrink-0" />
-            <span className="truncate">
-              {university.code} • {course.code} ({course.name}) • CSE Active
-            </span>
-          </div>
+          
 
           {/* Section Heading & Category Filters */}
           <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
@@ -238,7 +232,7 @@ export default function Branch({
           </div>
 
           {/* Quick Filter Tabs */}
-          <div className="flex items-center gap-2 mb-6 overflow-x-auto no-scrollbar pb-1 whitespace-nowrap">
+          {/* <div className="flex items-center gap-2 mb-6 overflow-x-auto no-scrollbar pb-1 whitespace-nowrap">
             <button
               onClick={() => setSelectedCategory("all")}
               className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer shrink-0 ${
@@ -269,7 +263,7 @@ export default function Branch({
             >
               Coming Soon
             </button>
-          </div>
+          </div> */}
 
           {/* Empty search state */}
           {filteredBranches.length === 0 && (
@@ -280,7 +274,7 @@ export default function Branch({
                 </svg>
               </div>
               <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">No branches match "{searchQuery}"</h3>
-              <p className="text-xs text-slate-400 mt-1">Try searching for "CSE", "Data Structures", or "IT".</p>
+              {/* <p className="text-xs text-slate-400 mt-1">Try searching for "CSE", "Data Structures", or "IT".</p> */}
               <button
                 onClick={() => {
                   setSearchQuery("");
@@ -423,17 +417,6 @@ export default function Branch({
           </div>
         </main>
       </div>
-
-      {/* ─── Mobile Bottom Navigation Bar ─── */}
-      <MobileBottomNav
-        activeTab="dashboard"
-        bookmarkCount={bookmarkCount}
-        onNavigateToDashboard={onNavigateToDashboard}
-        onNavigateToBookmark={onNavigateToBookmark}
-        onNavigateToFeedback={onNavigateToFeedback}
-        onNavigateToSettings={onNavigateToSettings}
-        isDarkMode={isDarkMode}
-      />
     </div>
   );
 }

@@ -15,7 +15,6 @@ import { downloadPdfFile } from "../utils/downloadHelper";
 import { rgpvUnitsMap } from "../utils/curriculumData";
 import AppHeader from "../components/AppHeader";
 import AppSidebar from "../components/AppSidebar";
-import MobileBottomNav from "../components/MobileBottomNav";
 
 export default function Unit({
   university = { code: "RGPV", name: "Rajiv Gandhi Proudyogiki Vishwavidyalaya" },
@@ -221,7 +220,7 @@ export default function Unit({
         />
 
         {/* Main Content Area */}
-        <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-12 py-6 sm:py-8 pb-24 md:pb-8">
+        <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-12 py-6 sm:py-8">
           {/* Mobile Search Input */}
           <div className="sm:hidden mb-5">
             <div className="relative">
@@ -301,12 +300,12 @@ export default function Unit({
           </div>
 
           {/* Selected Path Banner Pill */}
-          <div className="inline-flex items-center gap-2 rounded-full border border-sky-200 dark:border-sky-900/50 bg-[#e0f2fe]/60 px-3.5 sm:px-4 py-1.5 mb-6 text-xs text-[#0284c7] font-semibold max-w-full truncate">
+          {/* <div className="inline-flex items-center gap-2 rounded-full border border-sky-200 dark:border-sky-900/50 bg-[#e0f2fe]/60 px-3.5 sm:px-4 py-1.5 mb-6 text-xs text-[#0284c7] font-semibold max-w-full truncate">
             <span className="w-2 h-2 rounded-full bg-[#0284c7] animate-pulse shrink-0" />
             <span className="truncate">
               {university.code} • {course.code} • {branch.code} • {semester.name} • {subject.code ? `${subject.code} - ` : ""}{subject.name} • Handwritten Notes
             </span>
-          </div>
+          </div> */}
 
           {/* Section Heading */}
           <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
@@ -580,7 +579,7 @@ export default function Unit({
 {/* Toast Notification */ }
 {
   toastMessage && (
-    <div className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 flex items-center gap-2 bg-slate-900 text-white dark:bg-white dark:text-slate-900 px-4 py-3 rounded-xl shadow-2xl text-xs font-semibold animate-bounce max-w-[calc(100vw-2rem)]">
+    <div className="fixed bottom-6 right-4 sm:right-6 z-50 flex items-center gap-2 bg-slate-900 text-white dark:bg-white dark:text-slate-900 px-4 py-3 rounded-xl shadow-2xl text-xs font-semibold animate-bounce max-w-[calc(100vw-2rem)]">
       <svg className="w-4 h-4 shrink-0 text-emerald-400 dark:text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
       </svg>
@@ -588,17 +587,6 @@ export default function Unit({
     </div>
   )
 }
-
-      {/* ─── Mobile Bottom Navigation Bar ─── */}
-      <MobileBottomNav
-        activeTab="dashboard"
-        bookmarkCount={bookmarkCount}
-        onNavigateToDashboard={onNavigateToDashboard}
-        onNavigateToBookmark={onNavigateToBookmark}
-        onNavigateToFeedback={onNavigateToFeedback}
-        onNavigateToSettings={onNavigateToSettings}
-        isDarkMode={isDarkMode}
-      />
     </div >
   );
 }

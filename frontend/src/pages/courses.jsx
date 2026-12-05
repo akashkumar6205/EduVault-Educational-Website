@@ -4,7 +4,6 @@ import { useTheme } from "../context/ThemeContext";
 import { getBookmarkCount } from "../utils/bookmarkStorage";
 import AppHeader from "../components/AppHeader";
 import AppSidebar from "../components/AppSidebar";
-import MobileBottomNav from "../components/MobileBottomNav";
 
 export default function Courses({
   university = { code: "RGPV", name: "Rajiv Gandhi Proudyogiki Vishwavidyalaya" },
@@ -101,7 +100,7 @@ export default function Courses({
         />
 
         {/* Main Content Area */}
-        <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-12 py-6 sm:py-8 pb-24 md:pb-8">
+        <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-12 py-6 sm:py-8">
           {/* Mobile Search Input */}
           <div className="sm:hidden mb-5">
             <div className="relative">
@@ -159,10 +158,10 @@ export default function Courses({
           </div>
 
           {/* Selected University Banner Pill */}
-          <div className="inline-flex items-center gap-2 rounded-full border border-sky-200 dark:border-sky-900/50 bg-[#e0f2fe]/60 px-3.5 sm:px-4 py-1.5 mb-6 text-xs text-[#0284c7] font-semibold max-w-full truncate">
+          {/* <div className="inline-flex items-center gap-2 rounded-full border border-sky-200 dark:border-sky-900/50 bg-[#e0f2fe]/60 px-3.5 sm:px-4 py-1.5 mb-6 text-xs text-[#0284c7] font-semibold max-w-full truncate">
             <span className="w-2 h-2 rounded-full bg-[#0284c7] animate-pulse shrink-0" />
             <span className="truncate">Curriculum for {university.name} ({university.code})</span>
-          </div>
+          </div> */}
 
           {/* Section Heading */}
           <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
@@ -300,17 +299,6 @@ export default function Courses({
           </div>
         </main>
       </div>
-
-      {/* ─── Mobile Bottom Navigation Bar ─── */}
-      <MobileBottomNav
-        activeTab="dashboard"
-        bookmarkCount={bookmarkCount}
-        onNavigateToDashboard={onNavigateToDashboard}
-        onNavigateToBookmark={onNavigateToBookmark}
-        onNavigateToFeedback={onNavigateToFeedback}
-        onNavigateToSettings={onNavigateToSettings}
-        isDarkMode={isDarkMode}
-      />
     </div>
   );
 }

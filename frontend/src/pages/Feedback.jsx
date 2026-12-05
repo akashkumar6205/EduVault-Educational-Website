@@ -5,7 +5,6 @@ import { getBookmarkCount } from "../utils/bookmarkStorage";
 import { submitServerFeedback } from "../services/api";
 import AppHeader from "../components/AppHeader";
 import AppSidebar from "../components/AppSidebar";
-import MobileBottomNav from "../components/MobileBottomNav";
 
 export default function Feedback({
   onNavigateToDashboard,
@@ -140,7 +139,7 @@ export default function Feedback({
         />
 
         {/* Main Content Area */}
-        <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-16 py-6 sm:py-10 pb-24 md:pb-10">
+        <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-16 py-6 sm:py-10">
           <div className="max-w-2xl mx-auto">
             {/* Header: Speech Bubble Icon + Title + Subtitle */}
             <div className="mb-6">
@@ -471,17 +470,6 @@ export default function Feedback({
           </div>
         </main>
       </div>
-
-      {/* ─── Mobile Bottom Navigation Bar ─── */}
-      <MobileBottomNav
-        activeTab="feedback"
-        bookmarkCount={bookmarkCount}
-        onNavigateToDashboard={onNavigateToDashboard}
-        onNavigateToBookmark={onNavigateToBookmark}
-        onNavigateToFeedback={() => { }}
-        onNavigateToSettings={onNavigateToSettings}
-        isDarkMode={isDarkMode}
-      />
     </div>
   );
 }

@@ -5,7 +5,6 @@ import { getBookmarkCount } from "../utils/bookmarkStorage";
 import { updateUserProfile } from "../services/api";
 import AppHeader from "./AppHeader";
 import AppSidebar from "./AppSidebar";
-import MobileBottomNav from "./MobileBottomNav";
 
 export default function Settings({
   onNavigateToDashboard,
@@ -155,7 +154,7 @@ export default function Settings({
         />
 
         {/* Main Content Area */}
-        <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-12 py-6 sm:py-8 pb-24 md:pb-8">
+        <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-12 py-6 sm:py-8">
           {/* Breadcrumbs */}
           <div className="flex items-center gap-2 text-xs overflow-x-auto no-scrollbar py-1 whitespace-nowrap mb-6">
             <button
@@ -580,7 +579,7 @@ export default function Settings({
 
           {/* Toast Notification when saved */}
           {savedToast && (
-            <div className="fixed bottom-20 md:bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-2xl animate-fade-in border border-emerald-500">
+            <div className="fixed bottom-6 right-4 sm:right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-2xl animate-fade-in border border-emerald-500">
               <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
               </svg>
@@ -589,17 +588,6 @@ export default function Settings({
           )}
         </main>
       </div>
-
-      {/* ─── Mobile Bottom Navigation Bar ─── */}
-      <MobileBottomNav
-        activeTab="settings"
-        bookmarkCount={bookmarkCount}
-        onNavigateToDashboard={onNavigateToDashboard}
-        onNavigateToBookmark={onNavigateToBookmark}
-        onNavigateToFeedback={onNavigateToFeedback}
-        onNavigateToSettings={() => { }}
-        isDarkMode={isDarkMode}
-      />
     </div>
   );
 }

@@ -9,7 +9,6 @@ import {
 import { downloadPdfFile } from "../utils/downloadHelper";
 import AppHeader from "./AppHeader";
 import AppSidebar from "./AppSidebar";
-import MobileBottomNav from "./MobileBottomNav";
 
 export default function Bookmark({
   onNavigateToDashboard,
@@ -108,7 +107,7 @@ export default function Bookmark({
     >
       {/* ─── Toast Notification ─── */}
       {toastMessage && (
-        <div className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 flex items-center gap-2 bg-slate-900 text-white dark:bg-white dark:text-slate-900 px-4 py-3 rounded-xl shadow-2xl text-xs font-semibold animate-bounce max-w-[calc(100vw-2rem)]">
+        <div className="fixed bottom-6 right-4 sm:right-6 z-50 flex items-center gap-2 bg-slate-900 text-white dark:bg-white dark:text-slate-900 px-4 py-3 rounded-xl shadow-2xl text-xs font-semibold animate-bounce max-w-[calc(100vw-2rem)]">
           <svg className="w-4 h-4 shrink-0 text-emerald-400 dark:text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
           </svg>
@@ -155,7 +154,7 @@ export default function Bookmark({
         />
 
         {/* ─── Main Content Area ─── */}
-        <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-12 py-6 sm:py-8 pb-24 md:pb-8">
+        <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-12 py-6 sm:py-8">
           {/* Mobile Search Input */}
           <div className="sm:hidden mb-5">
             <div className="relative">
@@ -919,16 +918,6 @@ export default function Bookmark({
           </div>
         </div>
       )}
-      {/* ─── Mobile Bottom Navigation Bar ─── */}
-      <MobileBottomNav
-        activeTab="bookmark"
-        bookmarkCount={totalCount}
-        onNavigateToDashboard={onNavigateToDashboard}
-        onNavigateToBookmark={() => {}}
-        onNavigateToFeedback={onNavigateToFeedback}
-        onNavigateToSettings={onNavigateToSettings}
-        isDarkMode={isDarkMode}
-      />
     </div>
   );
 }

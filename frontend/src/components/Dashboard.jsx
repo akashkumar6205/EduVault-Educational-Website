@@ -5,7 +5,6 @@ import { getBookmarkCount } from "../utils/bookmarkStorage";
 import rgpvLogo from "../assets/rgpv-logo.jpg";
 import AppHeader from "./AppHeader";
 import AppSidebar from "./AppSidebar";
-import MobileBottomNav from "./MobileBottomNav";
 
 export default function Dashboard({
   onNavigateToHome,
@@ -96,7 +95,7 @@ export default function Dashboard({
         />
 
         {/* Main Content Area */}
-        <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-12 py-6 sm:py-8 pb-24 md:pb-8">
+        <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-12 py-6 sm:py-8">
           {/* Mobile Search Input */}
           <div className="sm:hidden mb-5">
             <div className="relative">
@@ -231,17 +230,6 @@ export default function Dashboard({
 
         </main>
       </div>
-
-      {/* ─── Mobile Bottom Navigation Bar ─── */}
-      <MobileBottomNav
-        activeTab="dashboard"
-        bookmarkCount={bookmarkCount}
-        onNavigateToDashboard={() => {}}
-        onNavigateToBookmark={onNavigateToBookmark}
-        onNavigateToFeedback={onNavigateToFeedback}
-        onNavigateToSettings={onNavigateToSettings}
-        isDarkMode={isDarkMode}
-      />
     </div>
   );
 }

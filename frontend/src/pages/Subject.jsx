@@ -4,7 +4,6 @@ import { useTheme } from "../context/ThemeContext";
 import { getBookmarkCount } from "../utils/bookmarkStorage";
 import AppHeader from "../components/AppHeader";
 import AppSidebar from "../components/AppSidebar";
-import MobileBottomNav from "../components/MobileBottomNav";
 
 export default function Subject({
   university = { code: "RGPV", name: "Rajiv Gandhi Proudyogiki Vishwavidyalaya" },
@@ -165,7 +164,7 @@ export default function Subject({
         />
 
         {/* Main Content Area */}
-        <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-12 py-6 sm:py-8 pb-24 md:pb-8">
+        <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-12 py-6 sm:py-8">
           {/* Breadcrumb Steps */}
           <div className="flex items-center gap-2 text-xs overflow-x-auto no-scrollbar py-1 whitespace-nowrap mb-6">
             <button
@@ -204,12 +203,12 @@ export default function Subject({
           </div>
 
           {/* Selected Path Banner Pill */}
-          <div className="inline-flex items-center gap-2 rounded-full border border-sky-200 dark:border-sky-900/50 bg-[#e0f2fe]/60 px-3.5 sm:px-4 py-1.5 mb-6 text-xs text-[#0284c7] font-semibold max-w-full truncate">
+          {/* <div className="inline-flex items-center gap-2 rounded-full border border-sky-200 dark:border-sky-900/50 bg-[#e0f2fe]/60 px-3.5 sm:px-4 py-1.5 mb-6 text-xs text-[#0284c7] font-semibold max-w-full truncate">
             <span className="w-2 h-2 rounded-full bg-[#0284c7] animate-pulse shrink-0" />
             <span className="truncate">
               {university.code} • {course.code} • {branch.code} • {semester.name}
             </span>
-          </div>
+          </div> */}
 
           {/* Section Heading */}
           <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
@@ -244,7 +243,7 @@ export default function Subject({
                     <span className="text-xs font-black tracking-wider px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/70 border border-sky-200/60 dark:border-sky-800/60 text-[#0284c7]">
                       {sub.code}
                     </span>
-                    <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded-full">
+                    <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 px-2 py-0.5 rounded-full">
                       5 Units
                     </span>
                   </div>
@@ -252,9 +251,9 @@ export default function Subject({
                   <h3 className={`text-base sm:text-lg font-bold leading-snug ${isDarkMode ? "text-white" : "text-slate-900"}`}>
                     {sub.name}
                   </h3>
-                  <p className="text-xs text-slate-400 mt-2">
+                  {/* <p className="text-xs text-slate-400 mt-2">
                     Official RGPV syllabus notes, repeated questions & solutions.
-                  </p>
+                  </p> */}
                 </div>
 
                 <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
@@ -271,17 +270,6 @@ export default function Subject({
           </div>
         </main>
       </div>
-
-      {/* ─── Mobile Bottom Navigation Bar ─── */}
-      <MobileBottomNav
-        activeTab="dashboard"
-        bookmarkCount={bookmarkCount}
-        onNavigateToDashboard={onNavigateToDashboard}
-        onNavigateToBookmark={onNavigateToBookmark}
-        onNavigateToFeedback={onNavigateToFeedback}
-        onNavigateToSettings={onNavigateToSettings}
-        isDarkMode={isDarkMode}
-      />
     </div>
   );
 }

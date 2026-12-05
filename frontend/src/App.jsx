@@ -1,4 +1,12 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
+import {
+  Routes,
+  Route,
+  Navigate,
+  Outlet,
+  useNavigate,
+  useLocation,
+} from "react-router-dom";
 import Home from "./components/Home";
 import Dashboard from "./components/Dashboard";
 import Bookmark from "./components/Bookmark";
@@ -15,11 +23,60 @@ import { ThemeProvider, useTheme } from "./context/ThemeContext";
 
 const STORAGE_KEYS = {
   VIEW: "eduvault_current_view",
+  PATH: "eduvault_current_path",
   UNIVERSITY: "eduvault_selected_university",
   COURSE: "eduvault_selected_course",
   BRANCH: "eduvault_selected_branch",
   SEMESTER: "eduvault_selected_semester",
   SUBJECT: "eduvault_selected_subject",
+};
+
+const ROUTES = {
+  HOME: "/",
+  DASHBOARD: "/dashboard",
+  COURSES: "/dashboard/courses",
+  BRANCH: "/dashboard/courses/branch",
+  SEMESTER: "/dashboard/courses/branch/semester",
+  SUBJECT: "/dashboard/courses/branch/semester/subject",
+  RESOURCES: "/dashboard/courses/branch/semester/subject/resources",
+  UNIT: "/dashboard/courses/branch/semester/subject/resources/unit",
+  BOOKMARK: "/bookmark",
+  SETTINGS: "/settings",
+  FEEDBACK: "/feedback",
+};
+
+const LEGACY_VIEW_TO_ROUTE = {
+  home: ROUTES.HOME,
+  dashboard: ROUTES.DASHBOARD,
+  courses: ROUTES.COURSES,
+  branch: ROUTES.BRANCH,
+  semester: ROUTES.SEMESTER,
+  subject: ROUTES.SUBJECT,
+  resources: ROUTES.RESOURCES,
+  unit: ROUTES.UNIT,
+  settings: ROUTES.SETTINGS,
+  feedback: ROUTES.FEEDBACK,
+  bookmark: ROUTES.BOOKMARK,
+};
+
+const VALID_APP_PATHS = new Set(
+  Object.values(ROUTES).filter((path) => path !== ROUTES.HOME)
+);
+
+const getSavedRoute = () => {
+  try {
+    const savedPath = localStorage.getItem(STORAGE_KEYS.PATH);
+    if (savedPath && VALID_APP_PATHS.has(savedPath)) {
+      return savedPath;
+    }
+    const legacyView = localStorage.getItem(STORAGE_KEYS.VIEW);
+    if (legacyView && LEGACY_VIEW_TO_ROUTE[legacyView] && legacyView !== "home") {
+      return LEGACY_VIEW_TO_ROUTE[legacyView];
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return ROUTES.DASHBOARD;
 };
 
 const getStoredItem = (key, fallback) => {
@@ -46,9 +103,10 @@ const setStoredItem = (key, value) => {
 function MainApp() {
   const { user, loading } = useAuth();
   const { theme, setTheme, isDarkMode, toggleTheme } = useTheme();
-  const [view, setView] = useState(() => {
-    return localStorage.getItem(STORAGE_KEYS.VIEW) || null;
-  }); // "home", "dashboard", "courses", "branch", "semester", "subject", "resources", "unit", "settings", "feedback", "bookmark"
+  const navigate = useNavigate();
+  const location = useLocation();
+  const prevAuthRef = useRef({ loading: true, user: null });
+
   const [selectedUniversity, setSelectedUniversity] = useState(() =>
     getStoredItem(STORAGE_KEYS.UNIVERSITY, {
       code: "RGPV",
@@ -77,12 +135,54 @@ function MainApp() {
     getStoredItem(STORAGE_KEYS.SUBJECT, null)
   );
 
-  // Sync state changes to localStorage
+  const navigateTo = useCallback(
+    (targetPath, options = {}) => {
+      if (!options.replace && location.pathname === targetPath) {
+        return;
+      }
+      navigate(targetPath, {
+        ...options,
+        state: {
+          ...(options.state || {}),
+          from: location.pathname,
+        },
+      });
+    },
+    [location.pathname, navigate]
+  );
+
+  const goBackOr = useCallback(
+    (fallbackPath) => {
+      const hasHistory =
+        typeof window !== "undefined" &&
+        typeof window.history?.state?.idx === "number" &&
+        window.history.state.idx > 0;
+
+      if (hasHistory && location.state?.from === fallbackPath) {
+        navigate(-1);
+        return;
+      }
+
+      navigateTo(fallbackPath);
+    },
+    [location.state, navigate, navigateTo]
+  );
+
+  // Sync current route path to localStorage for signed-in session restoration
   useEffect(() => {
-    if (view) {
-      localStorage.setItem(STORAGE_KEYS.VIEW, view);
+    if (user && VALID_APP_PATHS.has(location.pathname)) {
+      try {
+        localStorage.setItem(STORAGE_KEYS.PATH, location.pathname);
+      } catch {
+        // Ignore storage write errors
+      }
     }
-  }, [view]);
+  }, [location.pathname, user]);
+
+  // Reset scroll position on internal route changes
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
 
   useEffect(() => {
     setStoredItem(STORAGE_KEYS.UNIVERSITY, selectedUniversity);
@@ -104,263 +204,405 @@ function MainApp() {
     setStoredItem(STORAGE_KEYS.SUBJECT, selectedSubject);
   }, [selectedSubject]);
 
-  // Restore current view on page refresh / auth state change
+  // Handle auth state transitions without breaking browser history or direct URL access
   useEffect(() => {
     if (loading) return;
 
-    if (user) {
-      setView((prev) => {
-        const savedView = localStorage.getItem(STORAGE_KEYS.VIEW);
-        const candidate = prev || savedView;
-        const validViews = [
-          "dashboard",
-          "courses",
-          "branch",
-          "semester",
-          "subject",
-          "resources",
-          "unit",
-          "settings",
-          "feedback",
-          "bookmark",
-        ];
-        if (candidate && validViews.includes(candidate)) {
-          return candidate;
-        }
-        return "dashboard";
-      });
-    } else {
-      setView("home");
-      localStorage.removeItem(STORAGE_KEYS.VIEW);
+    const prev = prevAuthRef.current;
+    const justFinishedInitialLoad = prev.loading;
+    const justSignedIn = !prev.loading && !prev.user && Boolean(user);
+    const justSignedOut = !prev.loading && Boolean(prev.user) && !user;
+
+    prevAuthRef.current = { loading: false, user };
+
+    if ((justFinishedInitialLoad || justSignedIn) && user) {
+      if (location.pathname === ROUTES.HOME && !location.state?.allowHome) {
+        navigate(getSavedRoute(), { replace: true });
+      }
+      return;
     }
-}, [user, loading]);
 
-if (loading) {
-  return (
-    <div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center">
-      <div className="flex flex-col items-center gap-3">
-        <div className="w-10 h-10 border-4 border-[#0284c7] border-t-transparent rounded-full animate-spin" />
-        <p className="text-xs text-slate-400">Loading EduVault...</p>
+    if (justSignedOut) {
+      try {
+        localStorage.removeItem(STORAGE_KEYS.VIEW);
+        localStorage.removeItem(STORAGE_KEYS.PATH);
+      } catch {
+        // Ignore storage errors
+      }
+      if (location.pathname !== ROUTES.HOME) {
+        navigate(ROUTES.HOME, { replace: true });
+      }
+    }
+  }, [user, loading, location.pathname, location.state, navigate]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-10 h-10 border-4 border-[#0284c7] border-t-transparent rounded-full animate-spin" />
+          <p className="text-xs text-slate-400">Loading EduVault...</p>
+        </div>
       </div>
-    </div>
-  );
-}
+    );
+  }
 
-if (view === "courses") {
   return (
-    <Courses
-      university={selectedUniversity}
-      isDarkMode={isDarkMode}
-      onToggleTheme={toggleTheme}
-      theme={theme}
-      onNavigateToDashboard={() => setView("dashboard")}
-      onNavigateToBookmark={() => setView("bookmark")}
-      onNavigateToHome={() => setView("home")}
-      onNavigateToSettings={() => setView("settings")}
-      onNavigateToFeedback={() => setView("feedback")}
-      onNavigateToBranch={(course) => {
-        if (course) setSelectedCourse(course);
-        setView("branch");
-      }}
-    />
+    <Routes>
+      <Route
+        path={ROUTES.HOME}
+        element={
+          <Home onNavigateToDashboard={() => navigateTo(ROUTES.DASHBOARD)} />
+        }
+      />
+
+      <Route path="/dashboard" element={<Outlet />}>
+        <Route
+          index
+          element={
+            <Dashboard
+              isDarkMode={isDarkMode}
+              onToggleTheme={toggleTheme}
+              theme={theme}
+              onNavigateToHome={() =>
+                navigateTo(ROUTES.HOME, { state: { allowHome: true } })
+              }
+              onNavigateToBookmark={() => navigateTo(ROUTES.BOOKMARK)}
+              onNavigateToSettings={() => navigateTo(ROUTES.SETTINGS)}
+              onNavigateToFeedback={() => navigateTo(ROUTES.FEEDBACK)}
+              onNavigateToCourses={(uni) => {
+                if (uni) setSelectedUniversity(uni);
+                navigateTo(ROUTES.COURSES);
+              }}
+            />
+          }
+        />
+
+        <Route path="courses" element={<Outlet />}>
+          <Route
+            index
+            element={
+              <Courses
+                university={selectedUniversity}
+                isDarkMode={isDarkMode}
+                onToggleTheme={toggleTheme}
+                theme={theme}
+                onNavigateToDashboard={() => goBackOr(ROUTES.DASHBOARD)}
+                onNavigateToBookmark={() => navigateTo(ROUTES.BOOKMARK)}
+                onNavigateToHome={() =>
+                  navigateTo(ROUTES.HOME, { state: { allowHome: true } })
+                }
+                onNavigateToSettings={() => navigateTo(ROUTES.SETTINGS)}
+                onNavigateToFeedback={() => navigateTo(ROUTES.FEEDBACK)}
+                onNavigateToBranch={(course) => {
+                  if (course) setSelectedCourse(course);
+                  navigateTo(ROUTES.BRANCH);
+                }}
+              />
+            }
+          />
+
+          <Route path="branch" element={<Outlet />}>
+            <Route
+              index
+              element={
+                <Branch
+                  university={selectedUniversity}
+                  course={
+                    selectedCourse || {
+                      id: "btech",
+                      code: "B.Tech",
+                      name: "Bachelor of Technology",
+                      duration: "4 Years · 8 Semesters",
+                    }
+                  }
+                  isDarkMode={isDarkMode}
+                  onToggleTheme={toggleTheme}
+                  theme={theme}
+                  onNavigateToDashboard={() => navigateTo(ROUTES.DASHBOARD)}
+                  onNavigateToBookmark={() => navigateTo(ROUTES.BOOKMARK)}
+                  onNavigateToCourses={() => goBackOr(ROUTES.COURSES)}
+                  onNavigateToHome={() =>
+                    navigateTo(ROUTES.HOME, { state: { allowHome: true } })
+                  }
+                  onNavigateToSettings={() => navigateTo(ROUTES.SETTINGS)}
+                  onNavigateToFeedback={() => navigateTo(ROUTES.FEEDBACK)}
+                  onNavigateToSemester={(branch) => {
+                    if (branch) setSelectedBranch(branch);
+                    navigateTo(ROUTES.SEMESTER);
+                  }}
+                />
+              }
+            />
+
+            <Route path="semester" element={<Outlet />}>
+              <Route
+                index
+                element={
+                  <Semester
+                    university={selectedUniversity}
+                    course={
+                      selectedCourse || {
+                        id: "btech",
+                        code: "B.Tech",
+                        name: "Bachelor of Technology",
+                        duration: "4 Years · 8 Semesters",
+                      }
+                    }
+                    branch={
+                      selectedBranch || {
+                        id: "cse",
+                        code: "CSE",
+                        name: "Computer Science & Engineering",
+                      }
+                    }
+                    isDarkMode={isDarkMode}
+                    onToggleTheme={toggleTheme}
+                    theme={theme}
+                    onNavigateToDashboard={() => navigateTo(ROUTES.DASHBOARD)}
+                    onNavigateToBookmark={() => navigateTo(ROUTES.BOOKMARK)}
+                    onNavigateToCourses={() => navigateTo(ROUTES.COURSES)}
+                    onNavigateToBranch={() => goBackOr(ROUTES.BRANCH)}
+                    onNavigateToHome={() =>
+                      navigateTo(ROUTES.HOME, { state: { allowHome: true } })
+                    }
+                    onNavigateToSettings={() => navigateTo(ROUTES.SETTINGS)}
+                    onNavigateToFeedback={() => navigateTo(ROUTES.FEEDBACK)}
+                    onNavigateToSubject={(sem) => {
+                      if (sem) setSelectedSemester(sem);
+                      navigateTo(ROUTES.SUBJECT);
+                    }}
+                  />
+                }
+              />
+
+              <Route path="subject" element={<Outlet />}>
+                <Route
+                  index
+                  element={
+                    <Subject
+                      university={selectedUniversity}
+                      course={
+                        selectedCourse || {
+                          id: "btech",
+                          code: "B.Tech",
+                          name: "Bachelor of Technology",
+                          duration: "4 Years · 8 Semesters",
+                        }
+                      }
+                      branch={
+                        selectedBranch || {
+                          id: "cse",
+                          code: "CSE",
+                          name: "Computer Science & Engineering",
+                        }
+                      }
+                      semester={
+                        selectedSemester || { id: 1, name: "Semester 1" }
+                      }
+                      isDarkMode={isDarkMode}
+                      onToggleTheme={toggleTheme}
+                      theme={theme}
+                      onNavigateToDashboard={() => navigateTo(ROUTES.DASHBOARD)}
+                      onNavigateToBookmark={() => navigateTo(ROUTES.BOOKMARK)}
+                      onNavigateToCourses={() => navigateTo(ROUTES.COURSES)}
+                      onNavigateToBranch={() => navigateTo(ROUTES.BRANCH)}
+                      onNavigateToSemester={() => goBackOr(ROUTES.SEMESTER)}
+                      onNavigateToHome={() =>
+                        navigateTo(ROUTES.HOME, { state: { allowHome: true } })
+                      }
+                      onNavigateToSettings={() => navigateTo(ROUTES.SETTINGS)}
+                      onNavigateToFeedback={() => navigateTo(ROUTES.FEEDBACK)}
+                      onNavigateToResources={(subject) => {
+                        if (subject) setSelectedSubject(subject);
+                        navigateTo(ROUTES.RESOURCES);
+                      }}
+                      onNavigateToUnit={(subject) => {
+                        if (subject) setSelectedSubject(subject);
+                        navigateTo(ROUTES.RESOURCES);
+                      }}
+                    />
+                  }
+                />
+
+                <Route path="resources" element={<Outlet />}>
+                  <Route
+                    index
+                    element={
+                      <Resources
+                        university={selectedUniversity}
+                        course={
+                          selectedCourse || {
+                            id: "btech",
+                            code: "B.Tech",
+                            name: "Bachelor of Technology",
+                            duration: "4 Years · 8 Semesters",
+                          }
+                        }
+                        branch={
+                          selectedBranch || {
+                            id: "cse",
+                            code: "CSE",
+                            name: "Computer Science & Engineering",
+                          }
+                        }
+                        semester={
+                          selectedSemester || { id: 1, name: "Semester 1" }
+                        }
+                        subject={
+                          selectedSubject || {
+                            id: "chem",
+                            code: "BT-101",
+                            name: "Engineering Chemistry",
+                          }
+                        }
+                        isDarkMode={isDarkMode}
+                        onToggleTheme={toggleTheme}
+                        theme={theme}
+                        onNavigateToDashboard={() => navigateTo(ROUTES.DASHBOARD)}
+                        onNavigateToBookmark={() => navigateTo(ROUTES.BOOKMARK)}
+                        onNavigateToCourses={() => navigateTo(ROUTES.COURSES)}
+                        onNavigateToBranch={() => navigateTo(ROUTES.BRANCH)}
+                        onNavigateToSemester={() => navigateTo(ROUTES.SEMESTER)}
+                        onNavigateToSubject={() => goBackOr(ROUTES.SUBJECT)}
+                        onNavigateToHome={() =>
+                          navigateTo(ROUTES.HOME, { state: { allowHome: true } })
+                        }
+                        onNavigateToSettings={() => navigateTo(ROUTES.SETTINGS)}
+                        onNavigateToFeedback={() => navigateTo(ROUTES.FEEDBACK)}
+                        onNavigateToUnit={(resource, sub) => {
+                          if (sub) setSelectedSubject(sub);
+                          navigateTo(ROUTES.UNIT);
+                        }}
+                      />
+                    }
+                  />
+
+                  <Route
+                    path="unit"
+                    element={
+                      <Unit
+                        university={selectedUniversity}
+                        course={
+                          selectedCourse || {
+                            id: "btech",
+                            code: "B.Tech",
+                            name: "Bachelor of Technology",
+                            duration: "4 Years · 8 Semesters",
+                          }
+                        }
+                        branch={
+                          selectedBranch || {
+                            id: "cse",
+                            code: "CSE",
+                            name: "Computer Science & Engineering",
+                          }
+                        }
+                        semester={
+                          selectedSemester || { id: 1, name: "Semester 1" }
+                        }
+                        subject={
+                          selectedSubject || {
+                            id: "chem",
+                            code: "BT-101",
+                            name: "Engineering Chemistry",
+                          }
+                        }
+                        isDarkMode={isDarkMode}
+                        onToggleTheme={toggleTheme}
+                        theme={theme}
+                        onNavigateToDashboard={() => navigateTo(ROUTES.DASHBOARD)}
+                        onNavigateToBookmark={() => navigateTo(ROUTES.BOOKMARK)}
+                        onNavigateToCourses={() => navigateTo(ROUTES.COURSES)}
+                        onNavigateToBranch={() => navigateTo(ROUTES.BRANCH)}
+                        onNavigateToSemester={() => navigateTo(ROUTES.SEMESTER)}
+                        onNavigateToSubject={() => navigateTo(ROUTES.SUBJECT)}
+                        onNavigateToResources={() => goBackOr(ROUTES.RESOURCES)}
+                        onNavigateToHome={() =>
+                          navigateTo(ROUTES.HOME, { state: { allowHome: true } })
+                        }
+                        onNavigateToSettings={() => navigateTo(ROUTES.SETTINGS)}
+                        onNavigateToFeedback={() => navigateTo(ROUTES.FEEDBACK)}
+                      />
+                    }
+                  />
+                </Route>
+              </Route>
+            </Route>
+          </Route>
+        </Route>
+      </Route>
+
+      <Route
+        path={ROUTES.BOOKMARK}
+        element={
+          <Bookmark
+            isDarkMode={isDarkMode}
+            onToggleTheme={toggleTheme}
+            theme={theme}
+            onNavigateToDashboard={() => goBackOr(ROUTES.DASHBOARD)}
+            onNavigateToSettings={() => navigateTo(ROUTES.SETTINGS)}
+            onNavigateToFeedback={() => navigateTo(ROUTES.FEEDBACK)}
+            onNavigateToHome={() =>
+              navigateTo(ROUTES.HOME, { state: { allowHome: true } })
+            }
+            onNavigateToResources={() => navigateTo(ROUTES.RESOURCES)}
+            onNavigateToUnit={() => navigateTo(ROUTES.UNIT)}
+          />
+        }
+      />
+
+      <Route
+        path={ROUTES.SETTINGS}
+        element={
+          <Settings
+            currentTheme={theme}
+            isDarkMode={isDarkMode}
+            onToggleTheme={toggleTheme}
+            onSaveTheme={(newTheme) => setTheme(newTheme)}
+            onNavigateToDashboard={() => goBackOr(ROUTES.DASHBOARD)}
+            onNavigateToBookmark={() => navigateTo(ROUTES.BOOKMARK)}
+            onNavigateToHome={() =>
+              navigateTo(ROUTES.HOME, { state: { allowHome: true } })
+            }
+            onNavigateToFeedback={() => navigateTo(ROUTES.FEEDBACK)}
+          />
+        }
+      />
+
+      <Route
+        path={ROUTES.FEEDBACK}
+        element={
+          <Feedback
+            isDarkMode={isDarkMode}
+            onToggleTheme={toggleTheme}
+            theme={theme}
+            onNavigateToDashboard={() => goBackOr(ROUTES.DASHBOARD)}
+            onNavigateToBookmark={() => navigateTo(ROUTES.BOOKMARK)}
+            onNavigateToSettings={() => navigateTo(ROUTES.SETTINGS)}
+            onNavigateToHome={() =>
+              navigateTo(ROUTES.HOME, { state: { allowHome: true } })
+            }
+          />
+        }
+      />
+
+      {/* Direct URL aliases for top-level access */}
+      <Route path="/courses" element={<Navigate to={ROUTES.COURSES} replace />} />
+      <Route path="/branch" element={<Navigate to={ROUTES.BRANCH} replace />} />
+      <Route path="/semester" element={<Navigate to={ROUTES.SEMESTER} replace />} />
+      <Route path="/subject" element={<Navigate to={ROUTES.SUBJECT} replace />} />
+      <Route path="/resources" element={<Navigate to={ROUTES.RESOURCES} replace />} />
+      <Route path="/unit" element={<Navigate to={ROUTES.UNIT} replace />} />
+
+      {/* Fallback */}
+      <Route
+        path="*"
+        element={
+          <Navigate to={user ? ROUTES.DASHBOARD : ROUTES.HOME} replace />
+        }
+      />
+    </Routes>
   );
-}
-
-if (view === "branch") {
-  return (
-    <Branch
-      university={selectedUniversity}
-      course={selectedCourse || { id: "btech", code: "B.Tech", name: "Bachelor of Technology", duration: "4 Years · 8 Semesters" }}
-      isDarkMode={isDarkMode}
-      onToggleTheme={toggleTheme}
-      theme={theme}
-      onNavigateToDashboard={() => setView("dashboard")}
-      onNavigateToBookmark={() => setView("bookmark")}
-      onNavigateToCourses={() => setView("courses")}
-      onNavigateToHome={() => setView("home")}
-      onNavigateToSettings={() => setView("settings")}
-      onNavigateToFeedback={() => setView("feedback")}
-      onNavigateToSemester={(branch) => {
-        if (branch) setSelectedBranch(branch);
-        setView("semester");
-      }}
-    />
-  );
-}
-
-if (view === "semester") {
-  return (
-    <Semester
-      university={selectedUniversity}
-      course={selectedCourse || { id: "btech", code: "B.Tech", name: "Bachelor of Technology", duration: "4 Years · 8 Semesters" }}
-      branch={selectedBranch || { id: "cse", code: "CSE", name: "Computer Science & Engineering" }}
-      isDarkMode={isDarkMode}
-      onToggleTheme={toggleTheme}
-      theme={theme}
-      onNavigateToDashboard={() => setView("dashboard")}
-      onNavigateToBookmark={() => setView("bookmark")}
-      onNavigateToCourses={() => setView("courses")}
-      onNavigateToBranch={() => setView("branch")}
-      onNavigateToHome={() => setView("home")}
-      onNavigateToSettings={() => setView("settings")}
-      onNavigateToFeedback={() => setView("feedback")}
-      onNavigateToSubject={(sem) => {
-        if (sem) setSelectedSemester(sem);
-        setView("subject");
-      }}
-    />
-  );
-}
-
-if (view === "subject") {
-  return (
-    <Subject
-      university={selectedUniversity}
-      course={selectedCourse || { id: "btech", code: "B.Tech", name: "Bachelor of Technology", duration: "4 Years · 8 Semesters" }}
-      branch={selectedBranch || { id: "cse", code: "CSE", name: "Computer Science & Engineering" }}
-      semester={selectedSemester || { id: 1, name: "Semester 1" }}
-      isDarkMode={isDarkMode}
-      onToggleTheme={toggleTheme}
-      theme={theme}
-      onNavigateToDashboard={() => setView("dashboard")}
-      onNavigateToBookmark={() => setView("bookmark")}
-      onNavigateToCourses={() => setView("courses")}
-      onNavigateToBranch={() => setView("branch")}
-      onNavigateToSemester={() => setView("semester")}
-      onNavigateToHome={() => setView("home")}
-      onNavigateToSettings={() => setView("settings")}
-      onNavigateToFeedback={() => setView("feedback")}
-      onNavigateToResources={(subject) => {
-        if (subject) setSelectedSubject(subject);
-        setView("resources");
-      }}
-      onNavigateToUnit={(subject) => {
-        if (subject) setSelectedSubject(subject);
-        setView("resources");
-      }}
-    />
-  );
-}
-
-if (view === "resources") {
-  return (
-    <Resources
-      university={selectedUniversity}
-      course={selectedCourse || { id: "btech", code: "B.Tech", name: "Bachelor of Technology", duration: "4 Years · 8 Semesters" }}
-      branch={selectedBranch || { id: "cse", code: "CSE", name: "Computer Science & Engineering" }}
-      semester={selectedSemester || { id: 1, name: "Semester 1" }}
-      subject={selectedSubject || { id: "chem", code: "BT-101", name: "Engineering Chemistry" }}
-      isDarkMode={isDarkMode}
-      onToggleTheme={toggleTheme}
-      theme={theme}
-      onNavigateToDashboard={() => setView("dashboard")}
-      onNavigateToBookmark={() => setView("bookmark")}
-      onNavigateToCourses={() => setView("courses")}
-      onNavigateToBranch={() => setView("branch")}
-      onNavigateToSemester={() => setView("semester")}
-      onNavigateToSubject={() => setView("subject")}
-      onNavigateToHome={() => setView("home")}
-      onNavigateToSettings={() => setView("settings")}
-      onNavigateToFeedback={() => setView("feedback")}
-      onNavigateToUnit={(resource, sub) => {
-        if (sub) setSelectedSubject(sub);
-        setView("unit");
-      }}
-    />
-  );
-}
-
-if (view === "unit") {
-  return (
-    <Unit
-      university={selectedUniversity}
-      course={selectedCourse || { id: "btech", code: "B.Tech", name: "Bachelor of Technology", duration: "4 Years · 8 Semesters" }}
-      branch={selectedBranch || { id: "cse", code: "CSE", name: "Computer Science & Engineering" }}
-      semester={selectedSemester || { id: 1, name: "Semester 1" }}
-      subject={selectedSubject || { id: "chem", code: "BT-101", name: "Engineering Chemistry" }}
-      isDarkMode={isDarkMode}
-      onToggleTheme={toggleTheme}
-      theme={theme}
-      onNavigateToDashboard={() => setView("dashboard")}
-      onNavigateToBookmark={() => setView("bookmark")}
-      onNavigateToCourses={() => setView("courses")}
-      onNavigateToBranch={() => setView("branch")}
-      onNavigateToSemester={() => setView("semester")}
-      onNavigateToSubject={() => setView("subject")}
-      onNavigateToResources={() => setView("resources")}
-      onNavigateToHome={() => setView("home")}
-      onNavigateToSettings={() => setView("settings")}
-      onNavigateToFeedback={() => setView("feedback")}
-    />
-  );
-}
-
-if (view === "feedback") {
-  return (
-    <Feedback
-      isDarkMode={isDarkMode}
-      onToggleTheme={toggleTheme}
-      theme={theme}
-      onNavigateToDashboard={() => setView("dashboard")}
-      onNavigateToBookmark={() => setView("bookmark")}
-      onNavigateToSettings={() => setView("settings")}
-      onNavigateToHome={() => setView("home")}
-    />
-  );
-}
-
-if (view === "settings") {
-  return (
-    <Settings
-      currentTheme={theme}
-      isDarkMode={isDarkMode}
-      onToggleTheme={toggleTheme}
-      onSaveTheme={(newTheme) => setTheme(newTheme)}
-      onNavigateToDashboard={() => setView("dashboard")}
-      onNavigateToBookmark={() => setView("bookmark")}
-      onNavigateToHome={() => setView("home")}
-      onNavigateToFeedback={() => setView("feedback")}
-    />
-  );
-}
-
-if (view === "bookmark") {
-  return (
-    <Bookmark
-      isDarkMode={isDarkMode}
-      onToggleTheme={toggleTheme}
-      theme={theme}
-      onNavigateToDashboard={() => setView("dashboard")}
-      onNavigateToSettings={() => setView("settings")}
-      onNavigateToFeedback={() => setView("feedback")}
-      onNavigateToHome={() => setView("home")}
-      onNavigateToResources={() => setView("resources")}
-      onNavigateToUnit={() => setView("unit")}
-    />
-  );
-}
-
-const showDashboard = view === "dashboard" || (view === null && Boolean(user));
-
-if (showDashboard) {
-  return (
-    <Dashboard
-      isDarkMode={isDarkMode}
-      onToggleTheme={toggleTheme}
-      theme={theme}
-      onNavigateToHome={() => setView("home")}
-      onNavigateToBookmark={() => setView("bookmark")}
-      onNavigateToSettings={() => setView("settings")}
-      onNavigateToFeedback={() => setView("feedback")}
-      onNavigateToCourses={(uni) => {
-        if (uni) setSelectedUniversity(uni);
-        setView("courses");
-      }}
-    />
-  );
-}
-
-return <Home onNavigateToDashboard={() => setView("dashboard")} />;
 }
 
 function App() {
