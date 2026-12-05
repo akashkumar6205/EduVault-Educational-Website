@@ -59,12 +59,6 @@ export default function AppHeader({
           <span className={`font-black ${isDarkMode ? "text-white" : "text-slate-900"}`}>Edu</span>
           <span className="font-extrabold text-[#0284c7]">Vault</span>
         </button>
-
-        {badgeText && (
-          <span className="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-100 dark:bg-sky-950/60 text-[#0284c7] dark:text-sky-300 border border-sky-200 dark:border-sky-800 ml-1">
-            {badgeText}
-          </span>
-        )}
       </div>
 
       {/* Center: Search input (if onSearchChange or searchQuery is used) */}
