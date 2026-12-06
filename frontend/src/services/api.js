@@ -15,10 +15,12 @@ const api = axios.create({
 api.interceptors.request.use(
   async (config) => {
     try {
-      const currentUser = auth.currentUser;
-      if (currentUser) {
-        const token = await currentUser.getIdToken();
-        config.headers.Authorization = `Bearer ${token}`;
+      if (!config.headers?.Authorization) {
+        const currentUser = auth.currentUser;
+        if (currentUser) {
+          const token = await currentUser.getIdToken();
+          config.headers.Authorization = `Bearer ${token}`;
+        }
       }
     } catch (err) {
       console.warn("[API Interceptor] Could not fetch user auth token:", err);
@@ -151,8 +153,9 @@ export const deleteServerFeedback = async (id) => {
 };
 
 // User Profile APIs
-export const syncUserProfile = async (preferences = {}) => {
-  const response = await api.post("/users/sync", { preferences });
+export const syncUserProfile = async (preferences = {}, tokenOverride = null) => {
+  const headers = tokenOverride ? { Authorization: `Bearer ${tokenOverride}` } : undefined;
+  const response = await api.post("/users/sync", { preferences }, { headers });
   return response.data;
 };
 

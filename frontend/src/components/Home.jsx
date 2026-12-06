@@ -1,14 +1,25 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import libraryBg from "../assets/library-bg.jpg";
 import Feature from "./Feature";
 import How_it_work from "./How_it_work";
 import About from "./About";
 import { useAuth } from "../context/AuthContext";
 
-function Home({ onNavigateToDashboard }) {
+function Home({ onNavigateToDashboard, onNavigateToAdmin }) {
   const [isVisible, setIsVisible] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const { user, signingIn, error, signInWithGoogle, logout, clearError } = useAuth();
+  const navigate = useNavigate();
+  const { user, isAdmin, signingIn, error, signInWithGoogle, logout, clearError } = useAuth();
+
+  const handleOpenAdmin = () => {
+    setMobileMenuOpen(false);
+    if (onNavigateToAdmin) {
+      onNavigateToAdmin();
+    } else {
+      navigate("/admin");
+    }
+  };
 
   useEffect(() => {
     const timer = setTimeout(() => setIsVisible(true), 100);
@@ -129,6 +140,19 @@ function Home({ onNavigateToDashboard }) {
                     {user.displayName || user.email?.split("@")[0]}
                   </span>
                 </div>
+
+                {isAdmin && (
+                  <button
+                    onClick={handleOpenAdmin}
+                    className="flex items-center gap-1.5 rounded-full bg-amber-500/20 px-3.5 py-2 text-xs font-bold text-amber-300 border border-amber-400/40 backdrop-blur-sm transition-all duration-300 hover:bg-amber-500/30 cursor-pointer"
+                    title="Open Admin Panel"
+                  >
+                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                    </svg>
+                    <span>Admin</span>
+                  </button>
+                )}
 
                 {onNavigateToDashboard && (
                   <button
@@ -271,6 +295,15 @@ function Home({ onNavigateToDashboard }) {
                       <p className="text-[11px] text-white/60 truncate">{user.email}</p>
                     </div>
                   </div>
+
+                  {isAdmin && (
+                    <button
+                      onClick={handleOpenAdmin}
+                      className="w-full flex items-center justify-center gap-2 rounded-xl bg-amber-500/20 border border-amber-400/40 py-2.5 text-sm font-bold text-amber-300"
+                    >
+                      <span>Open Admin Panel</span>
+                    </button>
+                  )}
 
                   {onNavigateToDashboard && (
                     <button

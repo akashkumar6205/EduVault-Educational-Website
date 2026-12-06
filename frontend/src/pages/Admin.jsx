@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import { getBookmarkCount } from "../utils/bookmarkStorage";
@@ -88,7 +88,23 @@ export default function Admin({
   isDarkMode: propIsDarkMode,
   onToggleTheme,
 }) {
-  const { user, isAdmin, roleLoading, logout } = useAuth();
+  const {
+    user,
+    dbUser,
+    isAdmin,
+    roleLoading,
+    roleSyncError,
+    refreshUserProfile,
+    logout,
+  } = useAuth();
+  const attemptedAutoRetryRef = useRef(false);
+
+  useEffect(() => {
+    if (user && !dbUser && !roleLoading && !attemptedAutoRetryRef.current) {
+      attemptedAutoRetryRef.current = true;
+      refreshUserProfile?.();
+    }
+  }, [user, dbUser, roleLoading, refreshUserProfile]);
   const { isDarkMode: ctxDarkMode, toggleTheme: ctxToggleTheme } = useTheme();
   const isDarkMode = propIsDarkMode !== undefined ? propIsDarkMode : ctxDarkMode;
   const toggleTheme = onToggleTheme || ctxToggleTheme;
@@ -472,26 +488,49 @@ export default function Admin({
                   />
                 </svg>
               </div>
-              <h1 className="text-lg font-bold">Admin Access Restricted</h1>
+              <h1 className="text-lg font-bold">
+                {user && roleSyncError ? "Could Not Verify Admin Session" : "Admin Access Restricted"}
+              </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
-                Only accounts whose email is configured in{" "}
-                <code className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">
-                  ADMIN_EMAILS
-                </code>{" "}
-                in the backend <code className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">.env</code>{" "}
-                file can access and manage Notes, PYQs, Syllabus, and Important Questions.
+                {user && roleSyncError ? (
+                  <>
+                    Signed-in profile could not sync with the backend server (
+                    <span className="font-semibold text-rose-500">{roleSyncError}</span>). Ensure the
+                    backend API is running and reachable, then retry verification.
+                  </>
+                ) : (
+                  <>
+                    Only accounts whose email is configured in{" "}
+                    <code className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">
+                      ADMIN_EMAILS
+                    </code>{" "}
+                    in the backend{" "}
+                    <code className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800">.env</code>{" "}
+                    file can access and manage Notes, PYQs, Syllabus, and Important Questions.
+                  </>
+                )}
               </p>
               {user?.email && (
                 <p className="text-[11px] text-slate-400 mt-3">
                   Signed in as: <span className="font-semibold">{user.email}</span>
                 </p>
               )}
-              <button
-                onClick={onNavigateToDashboard}
-                className="mt-6 px-5 py-2.5 rounded-xl bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-semibold transition-colors cursor-pointer"
-              >
-                Back to Dashboard
-              </button>
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+                {user && (
+                  <button
+                    onClick={() => refreshUserProfile?.()}
+                    className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    Retry Verification
+                  </button>
+                )}
+                <button
+                  onClick={onNavigateToDashboard}
+                  className="px-5 py-2.5 rounded-xl bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  Back to Dashboard
+                </button>
+              </div>
             </div>
           ) : (
             <div className="max-w-7xl mx-auto space-y-6">

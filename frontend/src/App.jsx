@@ -293,7 +293,10 @@ function MainApp() {
       <Route
         path={ROUTES.HOME}
         element={
-          <Home onNavigateToDashboard={() => navigateTo(ROUTES.DASHBOARD)} />
+          <Home
+            onNavigateToDashboard={() => navigateTo(ROUTES.DASHBOARD)}
+            onNavigateToAdmin={() => navigateTo(ROUTES.ADMIN)}
+          />
         }
       />
 

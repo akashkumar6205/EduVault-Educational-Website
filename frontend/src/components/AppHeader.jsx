@@ -131,7 +131,7 @@ export default function AppHeader({
         {isAdmin && (
           <button
             onClick={handleAdminClick}
-            className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
               isDarkMode
                 ? "border-amber-500/40 bg-amber-950/40 text-amber-300 hover:bg-amber-950/70"
                 : "border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100"

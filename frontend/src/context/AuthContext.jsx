@@ -49,7 +49,9 @@ export function AuthProvider({ children }) {
         let lastErr = null;
         for (let attempt = 0; attempt < 2; attempt++) {
           try {
-            const response = await syncUserProfile();
+            const shouldForceTokenRefresh = forceRefresh || attempt > 0;
+            const idToken = await firebaseUser.getIdToken(shouldForceTokenRefresh);
+            const response = await syncUserProfile({}, idToken);
             const profile = response?.data || null;
             setDbUser(profile);
             setRoleSyncError(null);
@@ -59,7 +61,7 @@ export function AuthProvider({ children }) {
           } catch (syncErr) {
             lastErr = syncErr;
             const status = syncErr?.response?.status;
-            if (status === 401 || status === 403 || attempt === 1) {
+            if (status === 403 || attempt === 1) {
               break;
             }
             await new Promise((resolve) => setTimeout(resolve, 700));
@@ -124,6 +126,24 @@ export function AuthProvider({ children }) {
 
     return () => unsubscribe();
   }, [syncRoleFromBackend]);
+
+  // Retry backend role sync automatically when connection/tab recovers after a failed sync
+  useEffect(() => {
+    if (!user || dbUser || roleLoading) return;
+
+    const handleRetry = () => {
+      if (auth.currentUser && !syncInFlightRef.current.promise) {
+        syncRoleFromBackend(auth.currentUser, true);
+      }
+    };
+
+    window.addEventListener("focus", handleRetry);
+    window.addEventListener("online", handleRetry);
+    return () => {
+      window.removeEventListener("focus", handleRetry);
+      window.removeEventListener("online", handleRetry);
+    };
+  }, [user, dbUser, roleLoading, syncRoleFromBackend]);
 
   const signInWithGoogle = async () => {
     setSigningIn(true);

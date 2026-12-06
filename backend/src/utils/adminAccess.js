@@ -15,8 +15,8 @@ export function getConfiguredAdminEmails() {
   return Array.from(
     new Set(
       raw
-        .split(",")
-        .map((email) => email.trim().toLowerCase())
+        .split(/[,;\s]+/)
+        .map((email) => email.replace(/^['"]|['"]$/g, "").trim().toLowerCase())
         .filter((email) => email && !PLACEHOLDER_EMAILS.has(email))
     )
   );
