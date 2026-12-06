@@ -158,7 +158,7 @@ export default function Branch({
                 className={`w-full pl-10 pr-8 py-2 rounded-full text-xs border transition-all focus:outline-none focus:ring-2 focus:ring-[#0284c7]/30 ${
                   isDarkMode
                     ? "bg-slate-800/80 border-slate-700 text-slate-200 placeholder-slate-400 focus:bg-slate-800"
-                    : "bg-white border-slate-200 text-slate-700 placeholder-slate-400 shadow-xs focus:border-[#0284c7]/50"
+                    : "bg-white border-slate-200 text-slate-700 placeholder-slate-400 shadow-sm focus:border-[#0284c7]/50"
                 }`}
               />
               {searchQuery && (
@@ -188,7 +188,7 @@ export default function Branch({
               {course.code || "Course"}
             </button>
             <span className="text-slate-300 shrink-0">›</span>
-            <span className="bg-[#e0f2fe] text-[#0284c7] font-bold px-3 py-1 rounded-full shadow-xs shrink-0">
+            <span className="bg-[#e0f2fe] text-[#0284c7] font-bold px-3 py-1 rounded-full shadow-sm shrink-0">
               Branch
             </span>
             <span className="text-slate-300 shrink-0">›</span>
@@ -221,7 +221,7 @@ export default function Branch({
             <div className="flex items-center gap-3">
               <button
                 onClick={onNavigateToCourses}
-                className="group inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs hover:border-[#0284c7] hover:bg-[#e0f2fe]/30 dark:hover:bg-slate-800 transition-all cursor-pointer"
+                className="group inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm hover:border-[#0284c7] hover:bg-[#e0f2fe]/30 dark:hover:bg-slate-800 transition-all cursor-pointer"
               >
                 <svg className="w-4 h-4 text-[#0284c7] transition-transform duration-200 group-hover:-translate-x-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
@@ -391,7 +391,7 @@ export default function Branch({
                           e.stopPropagation();
                           handleBranchClick(b);
                         }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold text-white bg-[#0284c7] hover:bg-[#0369a1] shadow-xs shadow-[#0284c7]/20 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold text-white bg-[#0284c7] hover:bg-[#0369a1] shadow-sm shadow-[#0284c7]/20 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
                       >
                         <span>Explore Semesters</span>
                         <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">

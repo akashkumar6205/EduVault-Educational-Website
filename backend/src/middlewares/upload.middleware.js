@@ -1,7 +1,22 @@
+import fs from "fs";
+import os from "os";
+import path from "path";
+import crypto from "crypto";
 import multer from "multer";
 
-// Store uploaded files in memory buffer for direct upload to ImageKit
-const storage = multer.memoryStorage();
+const uploadTempDir = path.join(os.tmpdir(), "eduvault-uploads");
+fs.mkdirSync(uploadTempDir, { recursive: true });
+
+// Stream uploaded files to OS temp storage to avoid 50MB+ RAM spikes on Render
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, uploadTempDir);
+  },
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname || "").slice(0, 12);
+    cb(null, `${Date.now()}-${crypto.randomUUID()}${ext}`);
+  },
+});
 
 const fileFilter = (req, file, cb) => {
   const allowedMimeTypes = [
@@ -17,12 +32,11 @@ const fileFilter = (req, file, cb) => {
   if (allowedMimeTypes.includes(file.mimetype)) {
     cb(null, true);
   } else {
-    cb(
-      new Error(
-        `Unsupported file format: ${file.mimetype}. Only PDFs, Images, and Docs are allowed.`
-      ),
-      false
+    const err = new Error(
+      `Unsupported file format: ${file.mimetype}. Only PDFs, Images, and Docs are allowed.`
     );
+    err.status = 400;
+    cb(err, false);
   }
 };
 

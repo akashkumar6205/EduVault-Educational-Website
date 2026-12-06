@@ -2,9 +2,26 @@ import { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import { getBookmarkCount } from "../utils/bookmarkStorage";
-import { updateUserProfile } from "../services/api";
+import { fetchUserProfile, updateUserProfile } from "../services/api";
 import AppHeader from "./AppHeader";
 import AppSidebar from "./AppSidebar";
+
+function parseSemesterNumber(val, fallback = 4) {
+  if (typeof val === "number" && val >= 1 && val <= 8) return val;
+  if (typeof val === "string") {
+    const m = val.match(/([1-8])/);
+    if (m) return Number(m[1]);
+  }
+  return fallback;
+}
+
+function normalizeBranchCode(val) {
+  if (!val || typeof val !== "string") return "CSE";
+  if (val.toUpperCase().includes("COMPUTER SCIENCE") || val.trim().toUpperCase() === "CSE") {
+    return "CSE";
+  }
+  return val.trim().toUpperCase();
+}
 
 export default function Settings({
   onNavigateToDashboard,
@@ -16,10 +33,12 @@ export default function Settings({
   isDarkMode: propIsDarkMode,
   onToggleTheme,
 }) {
-  const { user, logout } = useAuth();
+  const { user, dbUser, refreshUserProfile, logout } = useAuth();
   const { theme: ctxTheme, setTheme: ctxSetTheme, isDarkMode: ctxDarkMode, toggleTheme: ctxToggleTheme } = useTheme();
   const [activeSection, setActiveSection] = useState("profile");
   const [savedToast, setSavedToast] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [bookmarkCount, setBookmarkCount] = useState(() => getBookmarkCount());
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
@@ -33,8 +52,37 @@ export default function Settings({
   const [displayName, setDisplayName] = useState(user?.displayName || "Student");
   const [university, setUniversity] = useState("RGPV");
   const [course, setCourse] = useState("B.Tech");
-  const [branch, setBranch] = useState("Computer Science & Engineering");
-  const [semester, setSemester] = useState("4th Semester");
+  const [branch, setBranch] = useState("CSE");
+  const [semester, setSemester] = useState(4);
+
+  // Hydrate form fields from backend user profile
+  useEffect(() => {
+    const applyProfile = (profile) => {
+      if (!profile) return;
+      if (profile.displayName) setDisplayName(profile.displayName);
+      const prefs = profile.preferences || {};
+      if (prefs.university) setUniversity(prefs.university);
+      if (prefs.course) setCourse(prefs.course);
+      if (prefs.branch) setBranch(normalizeBranchCode(prefs.branch));
+      if (prefs.semester !== undefined && prefs.semester !== null) {
+        setSemester(parseSemesterNumber(prefs.semester, 4));
+      }
+    };
+
+    if (dbUser) {
+      applyProfile(dbUser);
+      return;
+    }
+
+    if (user) {
+      setDisplayName(user.displayName || "Student");
+      fetchUserProfile()
+        .then((res) => {
+          if (res?.data) applyProfile(res.data);
+        })
+        .catch(() => {});
+    }
+  }, [dbUser, user]);
 
   // Active theme selection in settings
   const effectiveTheme = currentTheme || ctxTheme || localStorage.getItem("eduvault_theme") || "light";
@@ -62,8 +110,11 @@ export default function Settings({
     localStorage.setItem("eduvault_theme", nextMode);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
+    setSaveError("");
+    setSavedToast(false);
+
     localStorage.setItem("eduvault_theme", themeMode);
 
     // Apply theme immediately to document
@@ -98,18 +149,29 @@ export default function Settings({
 
     // Sync profile to backend MongoDB if user is authenticated
     if (user) {
-      updateUserProfile({
-        displayName,
-        preferences: {
-          university,
-          course,
-          branch,
-          semester,
-          theme: themeMode,
-        },
-      }).catch((err) => {
-        console.warn("[Backend Warning] Could not persist profile to server:", err.message);
-      });
+      setSaving(true);
+      try {
+        await updateUserProfile({
+          displayName: displayName.trim() || user.displayName || "Student",
+          preferences: {
+            university,
+            course,
+            branch,
+            semester: Number(semester),
+            theme: themeMode,
+          },
+        });
+        await refreshUserProfile?.();
+      } catch (err) {
+        const message =
+          err?.response?.data?.message ||
+          err?.message ||
+          "Could not save settings to server. Please try again.";
+        setSaveError(message);
+        setSaving(false);
+        return;
+      }
+      setSaving(false);
     }
 
     setSavedToast(true);
@@ -182,7 +244,7 @@ export default function Settings({
 
             <button
               onClick={onNavigateToDashboard}
-              className="group inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs hover:border-[#0284c7] hover:bg-[#e0f2fe]/30 dark:hover:bg-slate-800 transition-all cursor-pointer"
+              className="group inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm hover:border-[#0284c7] hover:bg-[#e0f2fe]/30 dark:hover:bg-slate-800 transition-all cursor-pointer"
             >
               <svg className="w-4 h-4 text-[#0284c7] transition-transform duration-200 group-hover:-translate-x-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
@@ -214,7 +276,7 @@ export default function Settings({
                 key={section.id}
                 onClick={() => setActiveSection(section.id)}
                 className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${activeSection === section.id
-                  ? "bg-[#0284c7] text-white shadow-xs"
+                  ? "bg-[#0284c7] text-white shadow-sm"
                   : isDarkMode
                     ? "text-slate-400 hover:text-white hover:bg-slate-800"
                     : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
@@ -341,7 +403,7 @@ export default function Settings({
                       className={`w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm border focus:outline-none focus:ring-2 focus:ring-[#0284c7]/30 ${isDarkMode ? "bg-slate-800 border-slate-700 text-white" : "bg-white border-slate-200 text-slate-800"
                         }`}
                     >
-                      <option value="Computer Science & Engineering">Computer Science & Engineering (CSE)</option>
+                      <option value="CSE">Computer Science & Engineering (CSE)</option>
                     </select>
                   </div>
 
@@ -351,18 +413,18 @@ export default function Settings({
                     </label>
                     <select
                       value={semester}
-                      onChange={(e) => setSemester(e.target.value)}
+                      onChange={(e) => setSemester(Number(e.target.value))}
                       className={`w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm border focus:outline-none focus:ring-2 focus:ring-[#0284c7]/30 ${isDarkMode ? "bg-slate-800 border-slate-700 text-white" : "bg-white border-slate-200 text-slate-800"
                         }`}
                     >
-                      <option value="1st Semester">Semester 1</option>
-                      <option value="2nd Semester">Semester 2</option>
-                      <option value="3rd Semester">Semester 3</option>
-                      <option value="4th Semester">Semester 4</option>
-                      <option value="5th Semester">Semester 5</option>
-                      <option value="6th Semester">Semester 6</option>
-                      <option value="7th Semester">Semester 7</option>
-                      <option value="8th Semester">Semester 8</option>
+                      <option value={1}>Semester 1</option>
+                      <option value={2}>Semester 2</option>
+                      <option value={3}>Semester 3</option>
+                      <option value={4}>Semester 4</option>
+                      <option value={5}>Semester 5</option>
+                      <option value={6}>Semester 6</option>
+                      <option value={7}>Semester 7</option>
+                      <option value={8}>Semester 8</option>
                     </select>
                   </div>
                 </div>
@@ -552,20 +614,31 @@ export default function Settings({
               </div>
             )}
 
+            {/* Save Error Banner */}
+            {saveError && (
+              <div className="p-3.5 rounded-xl border border-red-500/30 bg-red-500/10 text-red-500 text-xs font-medium">
+                {saveError}
+              </div>
+            )}
+
             {/* Save Buttons & Sign Out */}
             <div className="flex flex-wrap items-center justify-between gap-4 pt-4">
               <button
                 type="submit"
-                className="px-6 py-2.5 rounded-xl bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs sm:text-sm font-bold shadow-md shadow-[#0284c7]/20 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+                disabled={saving}
+                className="px-6 py-2.5 rounded-xl bg-[#0284c7] hover:bg-[#0369a1] disabled:opacity-60 text-white text-xs sm:text-sm font-bold shadow-md shadow-[#0284c7]/20 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
               >
-                Save Theme & Settings
+                {saving ? "Saving..." : "Save Theme & Settings"}
               </button>
 
               <button
                 type="button"
-                onClick={() => {
-                  logout();
-                  onNavigateToHome?.();
+                onClick={async () => {
+                  try {
+                    await logout();
+                  } catch (_) {
+                    onNavigateToHome?.();
+                  }
                 }}
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-red-500/30 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 text-xs font-semibold transition-colors cursor-pointer"
               >

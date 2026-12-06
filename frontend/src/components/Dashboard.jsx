@@ -111,7 +111,7 @@ export default function Dashboard({
                 placeholder="Search questions, topics, or units..."
                 className={`w-full pl-10 pr-8 py-2 rounded-full text-xs border transition-all focus:outline-none focus:ring-2 focus:ring-[#0284c7]/30 ${isDarkMode
                   ? "bg-slate-800/80 border-slate-700 text-slate-200 placeholder-slate-400 focus:bg-slate-800"
-                  : "bg-white border-slate-200 text-slate-700 placeholder-slate-400 shadow-xs focus:border-[#0284c7]/50"
+                  : "bg-white border-slate-200 text-slate-700 placeholder-slate-400 shadow-sm focus:border-[#0284c7]/50"
                   }`}
               />
               {searchQuery && (
@@ -127,7 +127,7 @@ export default function Dashboard({
 
           {/* Breadcrumb Steps */}
           <div className="flex items-center gap-2 text-xs overflow-x-auto no-scrollbar py-1 whitespace-nowrap">
-            <span className="bg-[#e0f2fe] text-[#0284c7] font-semibold px-3 py-1 rounded-full shadow-xs shrink-0">
+            <span className="bg-[#e0f2fe] text-[#0284c7] font-semibold px-3 py-1 rounded-full shadow-sm shrink-0">
               University
             </span>
             <span className="text-slate-300 shrink-0">›</span>
@@ -188,7 +188,7 @@ export default function Dashboard({
                 )}
 
                 {/* University Emblem Container */}
-                <div className={`w-20 h-20 rounded-2xl flex items-center justify-center mb-5 p-2 bg-white shadow-xs border border-slate-100 dark:border-slate-800 transition-transform duration-300 ${
+                <div className={`w-20 h-20 rounded-2xl flex items-center justify-center mb-5 p-2 bg-white shadow-sm border border-slate-100 dark:border-slate-800 transition-transform duration-300 ${
                   uni.isAvailable ? "group-hover:scale-105" : ""
                 }`}>
                   {uni.logo}

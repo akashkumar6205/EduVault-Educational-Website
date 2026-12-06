@@ -1,3 +1,5 @@
+import fs from "fs";
+import crypto from "crypto";
 import mongoose from "mongoose";
 import Material from "../models/Material.js";
 import { getImageKitInstance } from "../config/imagekit.js";
@@ -8,6 +10,38 @@ const VALID_RESOURCE_TYPES = new Set([
   "syllabus",
   "unit-wise-important",
 ]);
+
+const escapeRegex = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+function validateHttpUrl(rawUrl) {
+  if (typeof rawUrl !== "string" || !rawUrl.trim()) return null;
+  let parsed;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    const err = new Error("Invalid fileUrl. Must be a valid http or https URL.");
+    err.status = 400;
+    throw err;
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    const err = new Error("Invalid fileUrl protocol. Only http and https URLs are allowed.");
+    err.status = 400;
+    throw err;
+  }
+  return parsed.toString();
+}
+
+function parsePagination(queryParams, defaultLimit = 20) {
+  const page = Math.max(1, parseInt(queryParams.page, 10) || 1);
+  const limit = Math.min(100, Math.max(1, parseInt(queryParams.limit, 10) || defaultLimit));
+  const skip = (page - 1) * limit;
+  return { page, limit, skip };
+}
+
+function cleanupTempFile(filePath) {
+  if (!filePath) return;
+  fs.promises.unlink(filePath).catch(() => {});
+}
 
 function parseBooleanFlag(value, defaultValue = true) {
   if (typeof value === "boolean") return value;
@@ -41,13 +75,21 @@ async function resolveUploadedFileData({
   subjectCode,
 }) {
   if (reqFile) {
-    const imagekit = getImageKitInstance();
-    if (imagekit) {
+    try {
+      const imagekit = getImageKitInstance();
+      if (!imagekit) {
+        const err = new Error("File storage (ImageKit) is not configured on the server.");
+        err.status = 503;
+        throw err;
+      }
+
       const folder = `/eduvault/${resourceType}/${branch.toLowerCase()}/${subjectCode.toLowerCase()}`;
-      const base64File = reqFile.buffer.toString("base64");
+      const fileSource = reqFile.path
+        ? fs.createReadStream(reqFile.path)
+        : reqFile.buffer.toString("base64");
 
       const uploadResponse = await imagekit.upload({
-        file: base64File,
+        file: fileSource,
         fileName: `${Date.now()}_${reqFile.originalname}`,
         folder,
         useUniqueFileName: true,
@@ -62,27 +104,18 @@ async function resolveUploadedFileData({
         sizeBytes: uploadResponse.size,
         pagesCount: 1,
       };
+    } finally {
+      cleanupTempFile(reqFile.path);
     }
-
-    const fallbackUrl =
-      fileUrl || `https://ik.imagekit.io/eduvault_demo/samples/${reqFile.originalname}`;
-    return {
-      fileId: customFileId || `file_${Date.now()}`,
-      url: fallbackUrl,
-      thumbnailUrl: fallbackUrl,
-      fileName: fileName || reqFile.originalname || "document.pdf",
-      fileType: reqFile.mimetype?.includes("image") ? "image" : "pdf",
-      sizeBytes: reqFile.size || 0,
-      pagesCount: 1,
-    };
   }
 
-  if (fileUrl) {
+  if (fileUrl && fileUrl.trim()) {
+    const validatedUrl = validateHttpUrl(fileUrl);
     return {
-      fileId: customFileId || `file_${Date.now()}`,
-      url: fileUrl.trim(),
-      thumbnailUrl: fileUrl.trim(),
-      fileName: fileName || fileUrl.split("/").pop()?.split("?")[0] || "document.pdf",
+      fileId: customFileId || `file_${crypto.randomUUID()}`,
+      url: validatedUrl,
+      thumbnailUrl: validatedUrl,
+      fileName: fileName || validatedUrl.split("/").pop()?.split("?")[0] || "document.pdf",
       fileType: "pdf",
       sizeBytes: 0,
       pagesCount: 1,
@@ -116,8 +149,8 @@ function buildMaterialFilterQuery(queryParams, { includeUnpublished = false, def
     query.isPublished = false;
   }
 
-  if (subjectCode) {
-    const escaped = subjectCode.trim().replace(/[-_]/g, "[-_]?");
+  if (subjectCode && String(subjectCode).trim()) {
+    const escaped = escapeRegex(String(subjectCode).trim()).replace(/\\[-_]/g, "[-_]?");
     query.subjectCode = new RegExp(`^${escaped}$`, "i");
   }
 
@@ -126,36 +159,40 @@ function buildMaterialFilterQuery(queryParams, { includeUnpublished = false, def
   }
 
   if (unitNumber) {
-    query.unitNumber = unitNumber;
+    query.unitNumber = String(unitNumber).trim();
   }
 
   if (unitId) {
-    query.unitId = unitId;
+    query.unitId = String(unitId).trim();
   }
 
   if (semester && semester !== "all") {
-    query.semester = Number(semester);
+    const numericSemester = Number(semester);
+    if (Number.isInteger(numericSemester)) {
+      query.semester = numericSemester;
+    }
   }
 
   if (branch && branch !== "all") {
-    query.branch = new RegExp(`^${branch}$`, "i");
+    query.branch = new RegExp(`^${escapeRegex(String(branch).trim())}$`, "i");
   }
 
   if (university && university !== "all") {
-    query.university = new RegExp(`^${university}$`, "i");
+    query.university = new RegExp(`^${escapeRegex(String(university).trim())}$`, "i");
   }
 
   if (course && course !== "all") {
-    query.course = new RegExp(`^${course}$`, "i");
+    query.course = new RegExp(`^${escapeRegex(String(course).trim())}$`, "i");
   }
 
-  if (search) {
+  if (search && String(search).trim()) {
+    const safeSearch = escapeRegex(String(search).trim());
     query.$or = [
-      { title: { $regex: search, $options: "i" } },
-      { description: { $regex: search, $options: "i" } },
-      { author: { $regex: search, $options: "i" } },
-      { subjectCode: { $regex: search, $options: "i" } },
-      { unitNumber: { $regex: search, $options: "i" } },
+      { title: { $regex: safeSearch, $options: "i" } },
+      { description: { $regex: safeSearch, $options: "i" } },
+      { author: { $regex: safeSearch, $options: "i" } },
+      { subjectCode: { $regex: safeSearch, $options: "i" } },
+      { unitNumber: { $regex: safeSearch, $options: "i" } },
     ];
   }
 
@@ -167,24 +204,22 @@ function buildMaterialFilterQuery(queryParams, { includeUnpublished = false, def
  */
 export const getMaterials = async (req, res, next) => {
   try {
-    const { page = 1, limit = 20 } = req.query;
+    const { page, limit, skip } = parsePagination(req.query, 20);
     const query = buildMaterialFilterQuery(req.query, {
       includeUnpublished: false,
       defaultBranch: "CSE",
     });
 
-    const skip = (Number(page) - 1) * Number(limit);
-
     const [materials, total] = await Promise.all([
-      Material.find(query).sort({ createdAt: -1 }).skip(skip).limit(Number(limit)),
+      Material.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit),
       Material.countDocuments(query),
     ]);
 
     return res.status(200).json({
       success: true,
       total,
-      page: Number(page),
-      pages: Math.ceil(total / Number(limit)),
+      page,
+      pages: Math.ceil(total / limit) || 1,
       count: materials.length,
       data: materials,
     });
@@ -198,16 +233,14 @@ export const getMaterials = async (req, res, next) => {
  */
 export const getAdminMaterials = async (req, res, next) => {
   try {
-    const { page = 1, limit = 50 } = req.query;
+    const { page, limit, skip } = parsePagination(req.query, 50);
     const query = buildMaterialFilterQuery(req.query, {
       includeUnpublished: true,
       defaultBranch: "",
     });
 
-    const skip = (Number(page) - 1) * Number(limit);
-
     const [materials, total, groupedCounts, hiddenCount, publishedCount] = await Promise.all([
-      Material.find(query).sort({ updatedAt: -1, createdAt: -1 }).skip(skip).limit(Number(limit)),
+      Material.find(query).sort({ updatedAt: -1, createdAt: -1 }).skip(skip).limit(limit),
       Material.countDocuments(query),
       Material.aggregate([
         { $group: { _id: "$resourceType", count: { $sum: 1 } } },
@@ -235,8 +268,8 @@ export const getAdminMaterials = async (req, res, next) => {
     return res.status(200).json({
       success: true,
       total,
-      page: Number(page),
-      pages: Math.ceil(total / Number(limit)) || 1,
+      page,
+      pages: Math.ceil(total / limit) || 1,
       count: materials.length,
       counts,
       data: materials,
@@ -389,6 +422,7 @@ export const updateMaterial = async (req, res, next) => {
 
     const material = await Material.findById(req.params.id);
     if (!material) {
+      cleanupTempFile(req.file?.path);
       return res.status(404).json({
         success: false,
         message: "Material not found",
@@ -418,6 +452,7 @@ export const updateMaterial = async (req, res, next) => {
 
     if (resourceType !== undefined) {
       if (!VALID_RESOURCE_TYPES.has(resourceType)) {
+        cleanupTempFile(req.file?.path);
         return res.status(400).json({
           success: false,
           message: `Invalid resourceType. Allowed values: ${Array.from(VALID_RESOURCE_TYPES).join(", ")}`,
@@ -429,6 +464,7 @@ export const updateMaterial = async (req, res, next) => {
     if (semester !== undefined) {
       const numericSemester = Number(semester);
       if (!Number.isInteger(numericSemester) || numericSemester < 1 || numericSemester > 8) {
+        cleanupTempFile(req.file?.path);
         return res.status(400).json({
           success: false,
           message: "semester must be an integer between 1 and 8.",
@@ -453,6 +489,7 @@ export const updateMaterial = async (req, res, next) => {
     }
 
     const oldFileId = material.file?.fileId;
+    let shouldDeleteOldFile = false;
 
     if (req.file) {
       const newFileData = await resolveUploadedFileData({
@@ -472,23 +509,27 @@ export const updateMaterial = async (req, res, next) => {
       }
 
       material.file = newFileData;
-      if (oldFileId && oldFileId !== newFileData.fileId) {
-        await deleteImageKitFileSafely(oldFileId);
-      }
+      shouldDeleteOldFile = Boolean(oldFileId && oldFileId !== newFileData.fileId);
     } else if (fileUrl && fileUrl.trim() && fileUrl.trim() !== material.file?.url) {
+      const safeFileUrl = validateHttpUrl(fileUrl);
+      const safeCustomFileId = customFileId ? String(customFileId).trim() : "";
+      const newFileId = safeCustomFileId || `file_${crypto.randomUUID()}`;
       material.file = {
-        ...material.file?.toObject?.(),
-        fileId: customFileId || material.file?.fileId || `file_${Date.now()}`,
-        url: fileUrl.trim(),
-        thumbnailUrl: fileUrl.trim(),
+        fileId: newFileId,
+        url: safeFileUrl,
+        thumbnailUrl: safeFileUrl,
         fileName:
-          fileName ||
-          fileUrl.trim().split("/").pop()?.split("?")[0] ||
+          (fileName ? String(fileName).trim() : "") ||
+          safeFileUrl.split("/").pop()?.split("?")[0] ||
           material.file?.fileName ||
           "document.pdf",
+        fileType: "pdf",
+        sizeBytes: 0,
+        pagesCount: material.file?.pagesCount || 1,
       };
+      shouldDeleteOldFile = Boolean(oldFileId && oldFileId !== newFileId);
     } else if (fileName && material.file) {
-      material.file.fileName = fileName.trim();
+      material.file.fileName = String(fileName).trim();
     }
 
     if (pagesCount !== undefined && Number.isFinite(Number(pagesCount)) && material.file) {
@@ -497,12 +538,17 @@ export const updateMaterial = async (req, res, next) => {
 
     await material.save();
 
+    if (shouldDeleteOldFile) {
+      await deleteImageKitFileSafely(oldFileId);
+    }
+
     return res.status(200).json({
       success: true,
       message: "Material updated successfully",
       data: material,
     });
   } catch (error) {
+    cleanupTempFile(req.file?.path);
     next(error);
   }
 };

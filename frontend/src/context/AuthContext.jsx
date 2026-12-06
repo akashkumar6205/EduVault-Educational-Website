@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import {
   signInWithPopup,
   signInWithRedirect,
@@ -8,6 +8,7 @@ import {
 } from "firebase/auth";
 import { auth, googleProvider } from "../config/firebase";
 import { syncUserProfile } from "../services/api";
+import { setActiveBookmarkUser, syncBookmarksForUser } from "../utils/bookmarkStorage";
 
 const AuthContext = createContext(null);
 
@@ -16,29 +17,71 @@ export function AuthProvider({ children }) {
   const [dbUser, setDbUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [roleLoading, setRoleLoading] = useState(false);
+  const [roleSyncError, setRoleSyncError] = useState(null);
   const [signingIn, setSigningIn] = useState(false);
   const [error, setError] = useState(null);
+  const syncInFlightRef = useRef({ uid: null, promise: null });
 
-  const syncRoleFromBackend = useCallback(async (firebaseUser) => {
+  const syncRoleFromBackend = useCallback(async (firebaseUser, forceRefresh = false) => {
     if (!firebaseUser) {
       setDbUser(null);
+      setRoleSyncError(null);
       setRoleLoading(false);
+      setActiveBookmarkUser(null);
+      syncInFlightRef.current = { uid: null, promise: null };
       return null;
+    }
+
+    if (
+      !forceRefresh &&
+      syncInFlightRef.current.uid === firebaseUser.uid &&
+      syncInFlightRef.current.promise
+    ) {
+      return syncInFlightRef.current.promise;
     }
 
     setRoleLoading(true);
-    try {
-      const response = await syncUserProfile();
-      const profile = response?.data || null;
-      setDbUser(profile);
-      return profile;
-    } catch (syncErr) {
-      console.warn("[AuthContext] Could not sync user role with backend:", syncErr?.message);
-      setDbUser(null);
-      return null;
-    } finally {
-      setRoleLoading(false);
-    }
+    setRoleSyncError(null);
+    setActiveBookmarkUser(firebaseUser.uid);
+
+    const runSync = async () => {
+      try {
+        let lastErr = null;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const response = await syncUserProfile();
+            const profile = response?.data || null;
+            setDbUser(profile);
+            setRoleSyncError(null);
+            // Sync user-scoped bookmarks in background after profile sync
+            syncBookmarksForUser(firebaseUser.uid).catch(() => {});
+            return profile;
+          } catch (syncErr) {
+            lastErr = syncErr;
+            const status = syncErr?.response?.status;
+            if (status === 401 || status === 403 || attempt === 1) {
+              break;
+            }
+            await new Promise((resolve) => setTimeout(resolve, 700));
+          }
+        }
+        console.warn("[AuthContext] Could not sync user role with backend:", lastErr?.message);
+        setRoleSyncError(lastErr?.response?.data?.message || lastErr?.message || "Sync failed");
+        setDbUser(null);
+        // Still load user's local/server bookmarks if possible
+        syncBookmarksForUser(firebaseUser.uid).catch(() => {});
+        return null;
+      } finally {
+        if (syncInFlightRef.current.uid === firebaseUser.uid) {
+          syncInFlightRef.current = { uid: null, promise: null };
+        }
+        setRoleLoading(false);
+      }
+    };
+
+    const promise = runSync();
+    syncInFlightRef.current = { uid: firebaseUser.uid, promise };
+    return promise;
   }, []);
 
   useEffect(() => {
@@ -136,6 +179,13 @@ export function AuthProvider({ children }) {
       await signOut(auth);
       setUser(null);
       setDbUser(null);
+      setRoleSyncError(null);
+      setActiveBookmarkUser(null);
+      try {
+        localStorage.removeItem("eduvault_current_path");
+        localStorage.removeItem("eduvault_current_view");
+        sessionStorage.removeItem("eduvault_pending_guest_action");
+      } catch (_) {}
     } catch (err) {
       console.error("Sign-out error:", err);
       setError(err.message || "Failed to sign out.");
@@ -153,12 +203,13 @@ export function AuthProvider({ children }) {
     isAdmin,
     loading,
     roleLoading,
+    roleSyncError,
     signingIn,
     error,
     signInWithGoogle,
     logout,
     clearError,
-    refreshUserProfile: () => syncRoleFromBackend(auth.currentUser),
+    refreshUserProfile: () => syncRoleFromBackend(auth.currentUser, true),
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

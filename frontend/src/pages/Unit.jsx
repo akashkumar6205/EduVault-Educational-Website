@@ -17,6 +17,19 @@ import AppHeader from "../components/AppHeader";
 import AppSidebar from "../components/AppSidebar";
 import GuestSignInModal from "../components/GuestSignInModal";
 
+const isSafeHttpUrl = (url) => typeof url === "string" && /^https?:\/\//i.test(url.trim());
+
+const normalizeUnitToken = (val) =>
+  String(val || "")
+    .toLowerCase()
+    .replace(/\bunit\b/g, "")
+    .replace(/\biii\b/g, "3")
+    .replace(/\bii\b/g, "2")
+    .replace(/\biv\b/g, "4")
+    .replace(/\bv\b/g, "5")
+    .replace(/\bi\b/g, "1")
+    .replace(/[^a-z0-9]/g, "");
+
 export default function Unit({
   university = { code: "RGPV", name: "Rajiv Gandhi Proudyogiki Vishwavidyalaya" },
   course = { id: "btech", code: "B.Tech", name: "Bachelor of Technology", duration: "4 Years · 8 Semesters" },
@@ -43,6 +56,9 @@ export default function Unit({
   const toggleTheme = onToggleTheme || ctxToggleTheme;
   const [searchQuery, setSearchQuery] = useState("");
   const [activeUnit, setActiveUnit] = useState(null);
+  const [unitMaterials, setUnitMaterials] = useState([]);
+  const [loadingUnits, setLoadingUnits] = useState(false);
+  const [activeUnitOptions, setActiveUnitOptions] = useState([]);
   const [activeMaterial, setActiveMaterial] = useState(null);
   const [activePdfUrl, setActivePdfUrl] = useState("");
   const [showPdfViewer, setShowPdfViewer] = useState(false);
@@ -60,69 +76,117 @@ export default function Unit({
   }, []);
 
   useEffect(() => {
-    if (showPdfViewer && pdfLoading) {
-      const timer = setTimeout(() => {
-        setPdfLoading(false);
-      }, 1500);
-      return () => clearTimeout(timer);
-    }
-  }, [showPdfViewer, pdfLoading]);
+    if (!subject?.code) return;
+    setLoadingUnits(true);
+    getMaterials({
+      subjectCode: subject.code,
+      branch: branch?.code,
+      resourceType: "handwritten-notes",
+      limit: 100,
+    })
+      .then((res) => {
+        setUnitMaterials(Array.isArray(res?.data) ? res.data : []);
+      })
+      .catch(() => {
+        setUnitMaterials([]);
+      })
+      .finally(() => setLoadingUnits(false));
+  }, [subject?.code, branch?.code]);
 
   const showToast = (msg) => {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(""), 2500);
+    setTimeout(() => setToastMessage(""), 2800);
+  };
+
+  const getMaterialsForUnit = (unit) => {
+    const unitNumTok = normalizeUnitToken(unit.number);
+    const unitIdTok = normalizeUnitToken(unit.id);
+    const exact = unitMaterials.filter((m) => {
+      const mIdTok = normalizeUnitToken(m.unitId);
+      const mNumTok = normalizeUnitToken(m.unitNumber);
+      return (mIdTok && (mIdTok === unitIdTok || mIdTok === unitNumTok)) ||
+        (mNumTok && (mNumTok === unitNumTok || mNumTok === unitIdTok));
+    });
+    if (exact.length > 0) return exact;
+    return unitMaterials.filter((m) => !m.unitNumber && !m.unitId);
+  };
+
+  const selectMaterialInModal = (mat) => {
+    const safeUrl = isSafeHttpUrl(mat?.file?.url) ? mat.file.url : "";
+    setActiveMaterial(mat);
+    setActivePdfUrl(safeUrl);
+    if (safeUrl) {
+      setPdfLoading(true);
+    } else {
+      setPdfLoading(false);
+    }
+    if (mat?._id) {
+      recordMaterialView(mat._id).catch(() => {});
+    }
   };
 
   const openUnitPdf = (unit) => {
     setActiveUnit(unit);
-    const cleanSubjectCode = (subject?.code || "BT101").replace("-", "");
-    const defaultUrl = `https://ik.imagekit.io/eduvault_demo/${cleanSubjectCode}_${unit.id}_notes.pdf`;
-    setActivePdfUrl(defaultUrl);
-    setActiveMaterial(null);
-    setPdfLoading(true);
-    setShowPdfViewer(true);
-
     if (onSelectUnit) {
       onSelectUnit(unit);
     }
 
-    getMaterials({
-      subjectCode: subject?.code,
-      unitNumber: unit.number,
-      resourceType: "handwritten-notes",
-    })
-      .then((res) => {
-        if (res?.data && res.data.length > 0) {
-          const mat = res.data[0];
-          setActiveMaterial(mat);
-          if (mat.file?.url) {
-            setActivePdfUrl(mat.file.url);
-          }
-          if (mat._id && !mat._id.startsWith("sample-")) {
-            recordMaterialView(mat._id).catch(() => {});
-          }
-        }
-      })
-      .catch(() => {});
+    const matches = getMaterialsForUnit(unit);
+    setActiveUnitOptions(matches);
+
+    if (matches.length === 0) {
+      setActiveMaterial(null);
+      setActivePdfUrl("");
+      setPdfLoading(false);
+      setShowPdfViewer(true);
+      return;
+    }
+
+    selectMaterialInModal(matches[0]);
+    setShowPdfViewer(true);
   };
 
   const handleOpenUnitPdf = (unit) => {
     if (!user) {
       setPendingUnit(unit);
+      try {
+        sessionStorage.setItem(
+          "eduvault_pending_guest_action",
+          JSON.stringify({ page: "unit", subjectCode: subject?.code, unitId: unit.id })
+        );
+      } catch (_) {}
       setShowGuestModal(true);
       return;
     }
     openUnitPdf(unit);
   };
 
+  useEffect(() => {
+    if (!user || loadingUnits) return;
+    try {
+      const raw = sessionStorage.getItem("eduvault_pending_guest_action");
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed?.page === "unit" && parsed?.subjectCode === subject?.code && parsed?.unitId) {
+        sessionStorage.removeItem("eduvault_pending_guest_action");
+        const subjectUnits = rgpvUnitsMap[subject?.code?.toUpperCase()] || [];
+        const match = subjectUnits.find((u) => u.id === parsed.unitId);
+        if (match) openUnitPdf(match);
+      }
+    } catch (_) {}
+  }, [user, loadingUnits, subject?.code]);
+
   const handleDownloadActiveUnitPdf = async () => {
-    if (!activeUnit) return;
+    if (!activeUnit || !isSafeHttpUrl(activePdfUrl)) {
+      showToast("No uploaded PDF is available for this unit yet.");
+      return;
+    }
     const cleanSubjectCode = (subject?.code || "Subject").replace("-", "");
     const fileName =
       activeMaterial?.file?.fileName ||
       `${cleanSubjectCode}_${activeUnit.number.replace(/\s+/g, "_")}_Notes.pdf`;
     showToast(`Downloading ${fileName}...`);
-    if (activeMaterial?._id && !activeMaterial._id.startsWith("sample-")) {
+    if (activeMaterial?._id) {
       recordMaterialDownload(activeMaterial._id).catch(() => {});
     }
     await downloadPdfFile(activePdfUrl, fileName);
@@ -130,12 +194,16 @@ export default function Unit({
 
   const handleToggleActiveUnitBookmark = () => {
     if (!activeUnit) return;
+    if (!isSafeHttpUrl(activePdfUrl)) {
+      showToast("Cannot bookmark before notes PDF is uploaded.");
+      return;
+    }
     const bookmarkId = `${subject?.code || subject?.id || "BT101"}-${activeUnit.id}-notes`;
     const itemToSave = {
       id: bookmarkId,
       type: "notes",
       categoryLabel: "Handwritten Notes",
-      title: `${subject?.code ? `${subject.code} ` : ""}${activeUnit.number}: ${activeUnit.name}`,
+      title: activeMaterial?.title || `${subject?.code ? `${subject.code} ` : ""}${activeUnit.number}: ${activeUnit.name}`,
       subject: subject?.name || "",
       subjectCode: subject?.code || "",
       semester: semester?.name || "",
@@ -144,6 +212,7 @@ export default function Unit({
       unit: activeUnit.number,
       description: activeUnit.topics,
       fileUrl: activePdfUrl,
+      materialId: activeMaterial?._id || null,
       date: "Saved",
     };
     const result = toggleBookmark(itemToSave);
@@ -248,7 +317,7 @@ export default function Unit({
                 placeholder={`Search units in ${subject.code || "subject"}...`}
                 className={`w-full pl-10 pr-8 py-2 rounded-full text-xs border transition-all focus:outline-none focus:ring-2 focus:ring-[#0284c7]/30 ${isDarkMode
                   ? "bg-slate-800/80 border-slate-700 text-slate-200 placeholder-slate-400 focus:bg-slate-800"
-                  : "bg-white border-slate-200 text-slate-700 placeholder-slate-400 shadow-xs focus:border-[#0284c7]/50"
+                  : "bg-white border-slate-200 text-slate-700 placeholder-slate-400 shadow-sm focus:border-[#0284c7]/50"
                   }`}
               />
               {searchQuery && (
@@ -306,7 +375,7 @@ export default function Unit({
               Resources
             </button>
             <span className="text-slate-300 shrink-0">›</span>
-            <span className="bg-[#e0f2fe] text-[#0284c7] font-bold px-3 py-1 rounded-full shadow-xs shrink-0">
+            <span className="bg-[#e0f2fe] text-[#0284c7] font-bold px-3 py-1 rounded-full shadow-sm shrink-0">
               Handwritten Notes
             </span>
           </div>
@@ -333,7 +402,7 @@ export default function Unit({
             <div className="flex items-center gap-3">
               <button
                 onClick={onNavigateToResources}
-                className="group inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs hover:border-[#0284c7] hover:bg-[#e0f2fe]/30 dark:hover:bg-slate-800 transition-all cursor-pointer"
+                className="group inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm hover:border-[#0284c7] hover:bg-[#e0f2fe]/30 dark:hover:bg-slate-800 transition-all cursor-pointer"
               >
                 <svg className="w-4 h-4 text-[#0284c7] transition-transform duration-200 group-hover:-translate-x-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
@@ -413,6 +482,8 @@ export default function Unit({
               {/* ─── Unit Cards Grid (Medium Card Size with Unit Number & Exact Name) ─── */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 max-w-5xl">
                 {filteredUnits.map((u) => {
+                  const unitDocs = getMaterialsForUnit(u);
+                  const primaryDoc = unitDocs[0] || null;
                   const bookmarkId = `${subject?.code || subject?.id || "BT101"}-${u.id}-notes`;
                   const bookmarked = isBookmarked(bookmarkId);
 
@@ -423,13 +494,16 @@ export default function Unit({
                       setShowGuestModal(true);
                       return;
                     }
-                    const cleanSubjectCode = (subject?.code || "BT101").replace("-", "");
-                    const defaultUrl = `https://ik.imagekit.io/eduvault_demo/${cleanSubjectCode}_${u.id}_notes.pdf`;
+                    const docUrl = isSafeHttpUrl(primaryDoc?.file?.url) ? primaryDoc.file.url : "";
+                    if (!docUrl) {
+                      showToast(`Notes for ${u.number} haven't been uploaded yet.`);
+                      return;
+                    }
                     const itemToSave = {
                       id: bookmarkId,
                       type: "notes",
                       categoryLabel: "Handwritten Notes",
-                      title: `${subject?.code ? `${subject.code} ` : ""}${u.number}: ${u.name}`,
+                      title: primaryDoc?.title || `${subject?.code ? `${subject.code} ` : ""}${u.number}: ${u.name}`,
                       subject: subject?.name || "",
                       subjectCode: subject?.code || "",
                       semester: semester?.name || "",
@@ -437,7 +511,8 @@ export default function Unit({
                       university: university?.code || "",
                       unit: u.number,
                       description: u.topics,
-                      fileUrl: defaultUrl,
+                      fileUrl: docUrl,
+                      materialId: primaryDoc?._id || null,
                       date: "Saved",
                     };
 
@@ -455,7 +530,7 @@ export default function Unit({
                       key={u.id}
                       onClick={() => handleOpenUnitPdf(u)}
                       className={`group relative rounded-2xl p-6 border transition-all duration-200 flex flex-col items-center justify-between text-center cursor-pointer min-h-[160px] ${isDarkMode
-                          ? "bg-slate-900 border-slate-800 hover:border-[#0284c7]/50 hover:bg-slate-850/80"
+                          ? "bg-slate-900 border-slate-800 hover:border-[#0284c7]/50 hover:bg-slate-800/80"
                           : "bg-white border-slate-100 shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:shadow-lg hover:border-[#0284c7]/40 hover:-translate-y-0.5"
                         } ${activeUnit?.id === u.id && showPdfViewer ? "ring-2 ring-[#0284c7] border-[#0284c7]" : ""
                         }`}
@@ -494,7 +569,20 @@ export default function Unit({
                       </div>
 
                       {/* Text-only View PDF Action */}
-                      <div className="mt-4 w-full flex items-center justify-center gap-2 pt-3 border-t border-slate-100 dark:border-slate-800/80">
+                      <div className="mt-4 w-full flex items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-800/80">
+                        <span
+                          className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                            unitDocs.length > 0
+                              ? "bg-emerald-500/10 text-emerald-500"
+                              : "bg-slate-100 dark:bg-slate-800 text-slate-400"
+                          }`}
+                        >
+                          {loadingUnits
+                            ? "Checking..."
+                            : unitDocs.length > 0
+                            ? `${unitDocs.length} PDF${unitDocs.length > 1 ? "s" : ""}`
+                            : "Not uploaded"}
+                        </span>
                         <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0284c7] group-hover:underline">
                           View PDF →
                         </span>
@@ -510,133 +598,166 @@ export default function Unit({
 
       {/* ─── In-App Handwritten Notes PDF Viewer Modal with Loading Effect ─── */}
       {showPdfViewer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 md:p-6 bg-black/75 backdrop-blur-xs animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 md:p-6 bg-black/75 backdrop-blur-sm animate-fade-in">
           <div
             className={`w-full max-w-5xl h-[90dvh] sm:h-[92vh] flex flex-col rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden border ${isDarkMode ? "bg-slate-900 border-slate-800 text-slate-100" : "bg-white border-slate-100 text-slate-800"
               }`}
           >
             {/* Modal Header */}
-            <div className="flex items-center justify-between gap-2 px-3 sm:px-6 py-3 sm:py-3.5 border-b border-slate-100 dark:border-slate-800 shrink-0 bg-slate-50/70 dark:bg-slate-900/70">
-              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 overflow-hidden">
-                <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-sky-50 dark:bg-sky-950/70 border border-sky-200 dark:border-sky-800 flex items-center justify-center text-[#0284c7] shrink-0">
-                  <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                  </svg>
-                </div>
-                <div className="min-w-0 truncate">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-sky-100 dark:bg-sky-950 text-[#0284c7] dark:text-sky-300">
-                      {activeUnit?.number || "PDF"}
-                    </span>
-                    <h3 className="text-sm sm:text-base font-bold truncate">
-                      {activeUnit?.name || `${subject?.code || "Subject"} Handwritten Notes`}
-                    </h3>
+            <div className="flex flex-col gap-2 px-3 sm:px-6 py-3 sm:py-3.5 border-b border-slate-100 dark:border-slate-800 shrink-0 bg-slate-50/70 dark:bg-slate-900/70">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 overflow-hidden">
+                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-sky-50 dark:bg-sky-950/70 border border-sky-200 dark:border-sky-800 flex items-center justify-center text-[#0284c7] shrink-0">
+                    <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                    </svg>
                   </div>
-                  <p className="text-[11px] text-slate-400 truncate mt-0.5">
-                    {subject?.code} • {subject?.name} • {university?.code} • {semester?.name}
-                  </p>
+                  <div className="min-w-0 truncate">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-sky-100 dark:bg-sky-950 text-[#0284c7] dark:text-sky-300">
+                        {activeUnit?.number || "PDF"}
+                      </span>
+                      <h3 className="text-sm sm:text-base font-bold truncate">
+                        {activeMaterial?.title || activeUnit?.name || `${subject?.code || "Subject"} Handwritten Notes`}
+                      </h3>
+                    </div>
+                    <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                      {subject?.code} • {subject?.name} • {university?.code} • {semester?.name}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                  {activePdfUrl && (
+                    <>
+                      {/* Bookmark Toggle */}
+                      <button
+                        onClick={handleToggleActiveUnitBookmark}
+                        className={`p-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                          activeUnit && isBookmarked(`${subject?.code || subject?.id || "BT101"}-${activeUnit.id}-notes`)
+                            ? "bg-[#e0f2fe] text-[#0284c7] border-sky-300 dark:bg-sky-950 dark:text-sky-300 dark:border-sky-800"
+                            : "border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        }`}
+                        title={
+                          activeUnit && isBookmarked(`${subject?.code || subject?.id || "BT101"}-${activeUnit.id}-notes`)
+                            ? "Remove Bookmark"
+                            : "Bookmark this Unit"
+                        }
+                      >
+                        <svg
+                          className="w-4 h-4"
+                          fill={activeUnit && isBookmarked(`${subject?.code || subject?.id || "BT101"}-${activeUnit.id}-notes`) ? "currentColor" : "none"}
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+                        </svg>
+                      </button>
+
+                      {/* Open in New Tab */}
+                      <button
+                        onClick={() => {
+                          if (isSafeHttpUrl(activePdfUrl)) {
+                            window.open(activePdfUrl, "_blank", "noopener,noreferrer");
+                          }
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                        title="Open in new window"
+                      >
+                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                        </svg>
+                        <span>New Tab</span>
+                      </button>
+
+                      {/* Download PDF */}
+                      <button
+                        onClick={handleDownloadActiveUnitPdf}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-[#0284c7] hover:bg-[#0369a1] text-white transition-all shadow-sm cursor-pointer"
+                        title="Download Handwritten Notes PDF"
+                      >
+                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                        </svg>
+                        <span className="hidden sm:inline">Download</span>
+                      </button>
+                    </>
+                  )}
+
+                  {/* Close Button */}
+                  <button
+                    onClick={() => setShowPdfViewer(false)}
+                    className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer ml-1"
+                    title="Close PDF Viewer"
+                  >
+                    ✕
+                  </button>
                 </div>
               </div>
 
-              {/* Action Buttons */}
-              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                {/* Bookmark Toggle */}
-                <button
-                  onClick={handleToggleActiveUnitBookmark}
-                  className={`p-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
-                    activeUnit && isBookmarked(`${subject?.code || subject?.id || "BT101"}-${activeUnit.id}-notes`)
-                      ? "bg-[#e0f2fe] text-[#0284c7] border-sky-300 dark:bg-sky-950 dark:text-sky-300 dark:border-sky-800"
-                      : "border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
-                  }`}
-                  title={
-                    activeUnit && isBookmarked(`${subject?.code || subject?.id || "BT101"}-${activeUnit.id}-notes`)
-                      ? "Remove Bookmark"
-                      : "Bookmark this Unit"
-                  }
-                >
-                  <svg
-                    className="w-4 h-4"
-                    fill={activeUnit && isBookmarked(`${subject?.code || subject?.id || "BT101"}-${activeUnit.id}-notes`) ? "currentColor" : "none"}
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                  >
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
-                  </svg>
-                </button>
-
-                {/* Open in New Tab */}
-                <button
-                  onClick={() => {
-                    if (activePdfUrl) {
-                      window.open(activePdfUrl, "_blank", "noopener,noreferrer");
-                    }
-                  }}
-                  className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                  title="Open in new window"
-                >
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                  </svg>
-                  <span>New Tab</span>
-                </button>
-
-                {/* Download PDF */}
-                <button
-                  onClick={handleDownloadActiveUnitPdf}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-[#0284c7] hover:bg-[#0369a1] text-white transition-all shadow-xs cursor-pointer"
-                  title="Download Handwritten Notes PDF"
-                >
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                  </svg>
-                  <span className="hidden sm:inline">Download</span>
-                </button>
-
-                {/* Close Button */}
-                <button
-                  onClick={() => setShowPdfViewer(false)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer ml-1"
-                  title="Close PDF Viewer"
-                >
-                  ✕
-                </button>
-              </div>
+              {activeUnitOptions.length > 1 && (
+                <div className="flex items-center gap-1.5 overflow-x-auto pt-1">
+                  {activeUnitOptions.map((opt) => (
+                    <button
+                      key={opt._id}
+                      onClick={() => selectMaterialInModal(opt)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap cursor-pointer border transition-colors ${
+                        activeMaterial?._id === opt._id
+                          ? "bg-[#0284c7] border-[#0284c7] text-white"
+                          : "border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-white"
+                      }`}
+                    >
+                      {opt.title}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Modal Body / PDF Frame Container */}
             <div className="relative flex-1 w-full h-full bg-slate-100 dark:bg-slate-950 overflow-hidden">
-              {/* Loading State Effect */}
-              {pdfLoading && (
-                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-slate-50/90 dark:bg-slate-900/90 backdrop-blur-xs transition-opacity duration-300">
-                  <div className="relative">
-                    <div className="w-12 h-12 border-4 border-[#0284c7]/20 border-t-[#0284c7] rounded-full animate-spin" />
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <div className="w-2.5 h-2.5 bg-[#0284c7] rounded-full animate-ping" />
-                    </div>
+              {!activePdfUrl ? (
+                <div className="h-full flex flex-col items-center justify-center p-6 text-center">
+                  <div className="w-12 h-12 rounded-2xl bg-slate-200/70 dark:bg-slate-800 flex items-center justify-center text-slate-400 mb-3">
+                    <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
                   </div>
-                  <div className="text-center">
-                    <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
-                      Loading Handwritten Notes PDF...
-                    </p>
-                    <p className="text-xs text-slate-400 mt-1">
-                      Fetching {activeUnit?.number || "Unit"} study notes from EduVault CDN
-                    </p>
-                  </div>
-                  {/* Subtle skeleton bar animation */}
-                  <div className="w-48 h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden mt-1">
-                    <div className="w-full h-full bg-gradient-to-r from-transparent via-[#0284c7] to-transparent animate-pulse" />
-                  </div>
+                  <h4 className="text-sm font-bold">Notes not uploaded yet for {activeUnit?.number}</h4>
+                  <p className="text-xs text-slate-400 mt-1 max-w-md">
+                    An admin has not uploaded handwritten notes for {subject?.code} — {activeUnit?.number} yet. Please check back soon.
+                  </p>
                 </div>
-              )}
+              ) : (
+                <>
+                  {pdfLoading && (
+                    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-slate-50/90 dark:bg-slate-900/90 backdrop-blur-sm transition-opacity duration-300">
+                      <div className="relative">
+                        <div className="w-12 h-12 border-4 border-[#0284c7]/20 border-t-[#0284c7] rounded-full animate-spin" />
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <div className="w-2.5 h-2.5 bg-[#0284c7] rounded-full animate-ping" />
+                        </div>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                          Loading Handwritten Notes PDF...
+                        </p>
+                        <p className="text-xs text-slate-400 mt-1">
+                          Fetching {activeUnit?.number || "Unit"} study notes
+                        </p>
+                      </div>
+                    </div>
+                  )}
 
-              {/* The Actual PDF Display */}
-              {activePdfUrl && (
-                <iframe
-                  src={`${activePdfUrl}#toolbar=1&navpanes=0`}
-                  title={`${activeUnit?.number || "Unit"} Notes`}
-                  className="w-full h-full border-0"
-                  onLoad={() => setPdfLoading(false)}
-                />
+                  <iframe
+                    src={`${activePdfUrl}#toolbar=1&navpanes=0`}
+                    title={`${activeUnit?.number || "Unit"} Notes`}
+                    className="w-full h-full border-0"
+                    onLoad={() => setPdfLoading(false)}
+                    onError={() => setPdfLoading(false)}
+                  />
+                </>
               )}
             </div>
           </div>

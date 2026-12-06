@@ -1,4 +1,8 @@
+import mongoose from "mongoose";
 import Bookmark from "../models/Bookmark.js";
+
+const VALID_BOOKMARK_TYPES = new Set(["notes", "pyq", "important", "syllabus"]);
+const MAX_SYNC_BOOKMARKS = 200;
 
 /**
  * Get all bookmarks for the logged-in user
@@ -10,6 +14,12 @@ export const getUserBookmarks = async (req, res, next) => {
 
     const query = { userId };
     if (type && type !== "all") {
+      if (!VALID_BOOKMARK_TYPES.has(type)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid bookmark type filter",
+        });
+      }
       query.type = type;
     }
 
@@ -51,14 +61,17 @@ export const toggleBookmark = async (req, res, next) => {
       materialId = null,
     } = req.body;
 
-    if (!bookmarkKey) {
+    if (!bookmarkKey || typeof bookmarkKey !== "string" || !bookmarkKey.trim()) {
       return res.status(400).json({
         success: false,
         message: "Bookmark ID (id) is required",
       });
     }
 
-    const existing = await Bookmark.findOne({ userId, bookmarkKey });
+    const normalizedType = VALID_BOOKMARK_TYPES.has(type) ? type : "notes";
+    const cleanKey = bookmarkKey.trim();
+
+    const existing = await Bookmark.findOne({ userId, bookmarkKey: cleanKey });
 
     if (existing) {
       await Bookmark.deleteOne({ _id: existing._id });
@@ -69,33 +82,49 @@ export const toggleBookmark = async (req, res, next) => {
       });
     }
 
-    const newBookmark = await Bookmark.create({
-      userId,
-      bookmarkKey,
-      type,
-      categoryLabel,
-      title: title || bookmarkKey,
-      subject,
-      subjectCode,
-      semester,
-      branch,
-      university,
-      unit,
-      description,
-      author,
-      year,
-      frequency,
-      pages,
-      fileUrl,
-      materialId,
-    });
+    const validMaterialId =
+      materialId && mongoose.Types.ObjectId.isValid(materialId) ? materialId : null;
 
-    return res.status(201).json({
-      success: true,
-      bookmarked: true,
-      message: "Bookmark added successfully",
-      data: newBookmark,
-    });
+    try {
+      const newBookmark = await Bookmark.create({
+        userId,
+        bookmarkKey: cleanKey,
+        type: normalizedType,
+        categoryLabel,
+        title: title || cleanKey,
+        subject,
+        subjectCode,
+        semester,
+        branch,
+        university,
+        unit,
+        description,
+        author,
+        year,
+        frequency,
+        pages,
+        fileUrl,
+        materialId: validMaterialId,
+      });
+
+      return res.status(201).json({
+        success: true,
+        bookmarked: true,
+        message: "Bookmark added successfully",
+        data: newBookmark,
+      });
+    } catch (createErr) {
+      if (createErr?.code === 11000) {
+        const raced = await Bookmark.findOne({ userId, bookmarkKey: cleanKey });
+        return res.status(200).json({
+          success: true,
+          bookmarked: Boolean(raced),
+          message: "Bookmark already saved",
+          data: raced,
+        });
+      }
+      throw createErr;
+    }
   } catch (error) {
     next(error);
   }
@@ -119,7 +148,7 @@ export const clearUserBookmarks = async (req, res, next) => {
 };
 
 /**
- * Sync bulk bookmarks (e.g. migrate localStorage bookmarks on first login)
+ * Sync bulk bookmarks (e.g. migrate localStorage bookmarks on login)
  */
 export const syncBookmarks = async (req, res, next) => {
   try {
@@ -133,32 +162,55 @@ export const syncBookmarks = async (req, res, next) => {
       });
     }
 
-    for (const item of bookmarks) {
-      if (item && item.id) {
-        await Bookmark.findOneAndUpdate(
-          { userId, bookmarkKey: item.id },
-          {
-            userId,
-            bookmarkKey: item.id,
-            type: item.type || "notes",
-            categoryLabel: item.categoryLabel || "Handwritten Notes",
-            title: item.title || item.id,
-            subject: item.subject || "",
-            subjectCode: item.subjectCode || "",
-            semester: item.semester || "",
-            branch: item.branch || "",
-            university: item.university || "RGPV",
-            unit: item.unit || "",
-            description: item.description || "",
-            author: item.author || "",
-            year: item.year || "",
-            frequency: item.frequency || "",
-            pages: item.pages || "",
-            fileUrl: item.fileUrl || "",
+    if (bookmarks.length > MAX_SYNC_BOOKMARKS) {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot sync more than ${MAX_SYNC_BOOKMARKS} bookmarks at once.`,
+      });
+    }
+
+    const ops = bookmarks
+      .filter((item) => item && typeof item.id === "string" && item.id.trim())
+      .map((item) => {
+        const cleanKey = item.id.trim();
+        const normalizedType = VALID_BOOKMARK_TYPES.has(item.type) ? item.type : "notes";
+        const validMaterialId =
+          item.materialId && mongoose.Types.ObjectId.isValid(item.materialId)
+            ? item.materialId
+            : null;
+
+        return {
+          updateOne: {
+            filter: { userId, bookmarkKey: cleanKey },
+            update: {
+              $set: {
+                userId,
+                bookmarkKey: cleanKey,
+                type: normalizedType,
+                categoryLabel: item.categoryLabel || "Handwritten Notes",
+                title: item.title || cleanKey,
+                subject: item.subject || "",
+                subjectCode: item.subjectCode || "",
+                semester: item.semester || "",
+                branch: item.branch || "",
+                university: item.university || "RGPV",
+                unit: item.unit || "",
+                description: item.description || "",
+                author: item.author || "",
+                year: item.year || "",
+                frequency: item.frequency || "",
+                pages: item.pages || "",
+                fileUrl: item.fileUrl || "",
+                materialId: validMaterialId,
+              },
+            },
+            upsert: true,
           },
-          { upsert: true, new: true }
-        );
-      }
+        };
+      });
+
+    if (ops.length > 0) {
+      await Bookmark.bulkWrite(ops, { ordered: false });
     }
 
     const currentList = await Bookmark.find({ userId }).sort({ createdAt: -1 });

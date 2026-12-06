@@ -270,7 +270,7 @@ function About() {
                         {/* Back to Top Button on the bottom right of the footer */}
                         <button
                             onClick={scrollToTop}
-                            className="group inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-xs transition-all duration-300 hover:bg-[#d4a03d] hover:border-[#d4a03d] hover:text-gray-900 hover:shadow-sm hover:-translate-y-0.5 active:translate-y-0 cursor-pointer"
+                            className="group inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition-all duration-300 hover:bg-[#d4a03d] hover:border-[#d4a03d] hover:text-gray-900 hover:shadow-sm hover:-translate-y-0.5 active:translate-y-0 cursor-pointer"
                             title="Back to Top"
                             aria-label="Back to top"
                         >

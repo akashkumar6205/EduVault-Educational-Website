@@ -37,7 +37,8 @@ export const downloadPdfFile = async (url, filename = "document.pdf") => {
     const link = document.createElement("a");
     link.href = attachmentUrl;
     link.download = safeFilename;
-    link.target = "_self";
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

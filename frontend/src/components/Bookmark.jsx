@@ -174,7 +174,7 @@ export default function Bookmark({
                 className={`w-full pl-10 pr-8 py-2 text-xs rounded-full border focus:outline-none focus:ring-2 focus:ring-[#0284c7]/20 transition-all ${
                   isDarkMode
                     ? "bg-slate-800/80 border-slate-700 text-slate-200 placeholder-slate-500 focus:border-[#0284c7]"
-                    : "bg-white border-slate-200 text-slate-800 placeholder-slate-400 shadow-xs focus:border-[#0284c7]"
+                    : "bg-white border-slate-200 text-slate-800 placeholder-slate-400 shadow-sm focus:border-[#0284c7]"
                 }`}
               />
               {searchQuery && (
@@ -197,7 +197,7 @@ export default function Bookmark({
               Dashboard
             </button>
             <span className="text-slate-300 shrink-0">›</span>
-            <span className="bg-[#e0f2fe] text-[#0284c7] font-bold px-3 py-1 rounded-full shadow-xs shrink-0">
+            <span className="bg-[#e0f2fe] text-[#0284c7] font-bold px-3 py-1 rounded-full shadow-sm shrink-0">
               Bookmark
             </span>
           </div>
@@ -217,7 +217,7 @@ export default function Bookmark({
               {totalCount > 0 && (
                 <button
                   onClick={handleClearAll}
-                  className="group inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-rose-400 hover:text-rose-500 transition-all cursor-pointer shadow-xs"
+                  className="group inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-rose-400 hover:text-rose-500 transition-all cursor-pointer shadow-sm"
                 >
                   <svg className="w-3.5 h-3.5 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -227,7 +227,7 @@ export default function Bookmark({
               )}
               <button
                 onClick={onNavigateToDashboard}
-                className="group inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-[#0284c7] hover:bg-[#0369a1] text-white transition-all cursor-pointer shadow-xs"
+                className="group inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-[#0284c7] hover:bg-[#0369a1] text-white transition-all cursor-pointer shadow-sm"
               >
                 <svg className="w-3.5 h-3.5 transition-transform duration-200 group-hover:-translate-x-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
@@ -430,7 +430,7 @@ export default function Bookmark({
                           onClick={() => setSelectedItem(item)}
                           className={`group relative rounded-2xl p-5 border transition-all duration-200 flex flex-col justify-between cursor-pointer ${
                             isDarkMode
-                              ? "bg-slate-900 border-slate-800 hover:border-emerald-500/50 hover:bg-slate-850"
+                              ? "bg-slate-900 border-slate-800 hover:border-emerald-500/50 hover:bg-slate-800"
                               : "bg-white border-slate-100 shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:shadow-lg hover:border-emerald-400/40 hover:-translate-y-0.5"
                           }`}
                         >
@@ -531,7 +531,7 @@ export default function Bookmark({
                       onClick={() => setSelectedItem(item)}
                       className={`group relative rounded-2xl p-5 border transition-all duration-200 flex flex-col justify-between cursor-pointer ${
                         isDarkMode
-                          ? "bg-slate-900 border-slate-800 hover:border-sky-500/50 hover:bg-slate-850"
+                          ? "bg-slate-900 border-slate-800 hover:border-sky-500/50 hover:bg-slate-800"
                           : "bg-white border-slate-100 shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:shadow-lg hover:border-sky-400/40 hover:-translate-y-0.5"
                       }`}
                     >
@@ -632,7 +632,7 @@ export default function Bookmark({
                       onClick={() => setSelectedItem(item)}
                       className={`group relative rounded-2xl p-5 border transition-all duration-200 flex flex-col justify-between cursor-pointer ${
                         isDarkMode
-                          ? "bg-slate-900 border-slate-800 hover:border-indigo-500/50 hover:bg-slate-850"
+                          ? "bg-slate-900 border-slate-800 hover:border-indigo-500/50 hover:bg-slate-800"
                           : "bg-white border-slate-100 shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:shadow-lg hover:border-indigo-400/40 hover:-translate-y-0.5"
                       }`}
                     >
@@ -733,7 +733,7 @@ export default function Bookmark({
                       onClick={() => setSelectedItem(item)}
                       className={`group relative rounded-2xl p-5 border transition-all duration-200 flex flex-col justify-between cursor-pointer ${
                         isDarkMode
-                          ? "bg-slate-900 border-slate-800 hover:border-amber-500/50 hover:bg-slate-850"
+                          ? "bg-slate-900 border-slate-800 hover:border-amber-500/50 hover:bg-slate-800"
                           : "bg-white border-slate-100 shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:shadow-lg hover:border-amber-400/40 hover:-translate-y-0.5"
                       }`}
                     >
@@ -800,7 +800,7 @@ export default function Bookmark({
 
       {/* ─── Item Preview Modal ─── */}
       {selectedItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-150">
           <div
             className={`w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-2xl border ${
               isDarkMode ? "bg-slate-900 border-slate-800" : "bg-white border-slate-100"
@@ -888,7 +888,7 @@ export default function Bookmark({
               >
                 Remove
               </button>
-              {selectedItem.fileUrl && (
+              {selectedItem.fileUrl && /^https?:\/\//i.test(selectedItem.fileUrl) && (
                 <button
                   onClick={async () => {
                     const fileName = `${selectedItem.subjectCode || "Document"}_${selectedItem.type}.pdf`;
@@ -902,11 +902,13 @@ export default function Bookmark({
               )}
               <button
                 onClick={() => {
-                  if (selectedItem.fileUrl) {
+                  if (selectedItem.fileUrl && /^https?:\/\//i.test(selectedItem.fileUrl)) {
                     window.open(selectedItem.fileUrl, "_blank", "noopener,noreferrer");
-                    showToast("Opening document from ImageKit...");
+                    showToast("Opening document...");
+                  } else if (selectedItem.fileUrl) {
+                    showToast("Invalid document URL blocked.");
                   } else {
-                    showToast("Opening study viewer...");
+                    showToast("No PDF URL attached to this bookmark.");
                   }
                   setSelectedItem(null);
                 }}

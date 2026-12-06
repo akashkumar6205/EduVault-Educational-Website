@@ -21,6 +21,23 @@ import Feedback from "./pages/Feedback";
 import Admin from "./pages/Admin";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ThemeProvider, useTheme } from "./context/ThemeContext";
+import { RGPV_SUBJECTS_BY_SEMESTER } from "./utils/curriculumData";
+
+const resolveSubjectFromCode = (code, semId) => {
+  if (!code) return null;
+  const normalized = String(code).trim().toUpperCase();
+  const semList = RGPV_SUBJECTS_BY_SEMESTER[Number(semId)] || [];
+  let match = semList.find((s) => s.code.toUpperCase() === normalized);
+  if (!match) {
+    for (const items of Object.values(RGPV_SUBJECTS_BY_SEMESTER)) {
+      match = items.find((s) => s.code.toUpperCase() === normalized);
+      if (match) break;
+    }
+  }
+  return match
+    ? { id: match.code.toLowerCase(), code: match.code, name: match.name }
+    : { id: normalized.toLowerCase(), code: normalized, name: normalized };
+};
 
 const STORAGE_KEYS = {
   VIEW: "eduvault_current_view",
@@ -68,8 +85,11 @@ const VALID_APP_PATHS = new Set(
 const getSavedRoute = () => {
   try {
     const savedPath = localStorage.getItem(STORAGE_KEYS.PATH);
-    if (savedPath && VALID_APP_PATHS.has(savedPath)) {
-      return savedPath;
+    if (savedPath) {
+      const basePath = savedPath.split("?")[0];
+      if (VALID_APP_PATHS.has(basePath)) {
+        return savedPath;
+      }
     }
     const legacyView = localStorage.getItem(STORAGE_KEYS.VIEW);
     if (legacyView && LEGACY_VIEW_TO_ROUTE[legacyView] && legacyView !== "home") {
@@ -139,19 +159,39 @@ function MainApp() {
 
   const navigateTo = useCallback(
     (targetPath, options = {}) => {
-      if (!options.replace && location.pathname === targetPath) {
+      if (!options.replace && `${location.pathname}${location.search}` === targetPath) {
         return;
       }
       navigate(targetPath, {
         ...options,
         state: {
           ...(options.state || {}),
-          from: location.pathname,
+          from: `${location.pathname}${location.search}`,
         },
       });
     },
-    [location.pathname, navigate]
+    [location.pathname, location.search, navigate]
   );
+
+  // Sync URL query parameters (?sem=&subject=) into state so refreshes/deep links preserve selections
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const semParam = Number(params.get("sem"));
+    const subjectParam = params.get("subject");
+
+    if (Number.isInteger(semParam) && semParam >= 1 && semParam <= 8) {
+      setSelectedSemester((prev) =>
+        prev?.id === semParam ? prev : { id: semParam, name: `Semester ${semParam}` }
+      );
+    }
+
+    if (subjectParam) {
+      const resolved = resolveSubjectFromCode(subjectParam, semParam || selectedSemester?.id);
+      if (resolved) {
+        setSelectedSubject((prev) => (prev?.code === resolved.code ? prev : resolved));
+      }
+    }
+  }, [location.search]);
 
   const goBackOr = useCallback(
     (fallbackPath) => {
@@ -160,7 +200,7 @@ function MainApp() {
         typeof window.history?.state?.idx === "number" &&
         window.history.state.idx > 0;
 
-      if (hasHistory && location.state?.from === fallbackPath) {
+      if (hasHistory && location.state?.from?.split("?")[0] === fallbackPath.split("?")[0]) {
         navigate(-1);
         return;
       }
@@ -174,12 +214,12 @@ function MainApp() {
   useEffect(() => {
     if (user && VALID_APP_PATHS.has(location.pathname)) {
       try {
-        localStorage.setItem(STORAGE_KEYS.PATH, location.pathname);
+        localStorage.setItem(STORAGE_KEYS.PATH, `${location.pathname}${location.search}`);
       } catch {
         // Ignore storage write errors
       }
     }
-  }, [location.pathname, user]);
+  }, [location.pathname, location.search, user]);
 
   // Reset scroll position on internal route changes
   useEffect(() => {
@@ -370,8 +410,9 @@ function MainApp() {
                     onNavigateToSettings={() => navigateTo(ROUTES.SETTINGS)}
                     onNavigateToFeedback={() => navigateTo(ROUTES.FEEDBACK)}
                     onNavigateToSubject={(sem) => {
+                      const nextSem = sem || selectedSemester || { id: 1, name: "Semester 1" };
                       if (sem) setSelectedSemester(sem);
-                      navigateTo(ROUTES.SUBJECT);
+                      navigateTo(`${ROUTES.SUBJECT}?sem=${nextSem.id}`);
                     }}
                   />
                 }
@@ -415,12 +456,24 @@ function MainApp() {
                       onNavigateToSettings={() => navigateTo(ROUTES.SETTINGS)}
                       onNavigateToFeedback={() => navigateTo(ROUTES.FEEDBACK)}
                       onNavigateToResources={(subject) => {
+                        const targetSub = subject || selectedSubject;
+                        const semId = selectedSemester?.id || 1;
                         if (subject) setSelectedSubject(subject);
-                        navigateTo(ROUTES.RESOURCES);
+                        navigateTo(
+                          targetSub?.code
+                            ? `${ROUTES.RESOURCES}?sem=${semId}&subject=${encodeURIComponent(targetSub.code)}`
+                            : ROUTES.RESOURCES
+                        );
                       }}
                       onNavigateToUnit={(subject) => {
+                        const targetSub = subject || selectedSubject;
+                        const semId = selectedSemester?.id || 1;
                         if (subject) setSelectedSubject(subject);
-                        navigateTo(ROUTES.RESOURCES);
+                        navigateTo(
+                          targetSub?.code
+                            ? `${ROUTES.RESOURCES}?sem=${semId}&subject=${encodeURIComponent(targetSub.code)}`
+                            : ROUTES.RESOURCES
+                        );
                       }}
                     />
                   }
@@ -472,8 +525,14 @@ function MainApp() {
                         onNavigateToSettings={() => navigateTo(ROUTES.SETTINGS)}
                         onNavigateToFeedback={() => navigateTo(ROUTES.FEEDBACK)}
                         onNavigateToUnit={(resource, sub) => {
+                          const targetSub = sub || selectedSubject;
+                          const semId = selectedSemester?.id || 1;
                           if (sub) setSelectedSubject(sub);
-                          navigateTo(ROUTES.UNIT);
+                          navigateTo(
+                            targetSub?.code
+                              ? `${ROUTES.UNIT}?sem=${semId}&subject=${encodeURIComponent(targetSub.code)}`
+                              : ROUTES.UNIT
+                          );
                         }}
                       />
                     }

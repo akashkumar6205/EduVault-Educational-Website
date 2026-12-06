@@ -188,17 +188,14 @@ export default function Feedback({
         if (!active || !Array.isArray(res?.data)) return;
         const serverReviews = res.data
           .filter((item) => item.userId === user.uid)
-          .map((item, idx) => normalizeReview(item, idx));
+          .map((item, idx) => normalizeReview(item, idx))
+          .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
 
-        const localOnly = localReviews.filter((r) => !r._id && r.id.startsWith("local-"));
-        const merged = [...serverReviews, ...localOnly].sort(
-          (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
-        );
-        setMyReviews(merged);
-        writeLocalUserReviews(user.uid, merged);
+        setMyReviews(serverReviews);
+        writeLocalUserReviews(user.uid, serverReviews);
       })
       .catch(() => {
-        // Offline / backend unavailable: keep user-scoped localStorage reviews
+        // Offline / backend unavailable: keep user-scoped cached reviews
       })
       .finally(() => {
         if (active) setLoadingReviews(false);
@@ -246,42 +243,51 @@ export default function Feedback({
     setSubmitting(true);
     setErrorMsg("");
 
-    const nowIso = new Date().toISOString();
     const payload = {
-      userId: user.uid,
-      userName: displayName,
-      userEmail: displayEmail,
       rating,
       comments: comments.trim(),
     };
 
-    let createdReview = normalizeReview({
-      ...payload,
-      id: `local-${Date.now()}`,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    });
-
     try {
       const serverRes = await submitServerFeedback(payload);
-      if (serverRes?.data) {
-        createdReview = normalizeReview(serverRes.data);
+      if (!serverRes?.data) {
+        throw new Error("Unexpected response from server while submitting feedback.");
       }
+      const createdReview = normalizeReview(serverRes.data);
+
+      setMyReviews((prev) => {
+        const next = [createdReview, ...prev.filter((r) => r.id !== createdReview.id)];
+        writeLocalUserReviews(user.uid, next);
+        return next;
+      });
+
+      setRating(0);
+      setHoverRating(0);
+      setComments("");
+      showStatus("Thank you! Your review has been submitted.");
     } catch (serverErr) {
-      console.warn("[Backend Warning] Could not persist feedback to server:", serverErr.message);
+      const message =
+        serverErr?.response?.data?.message ||
+        serverErr?.message ||
+        "Could not submit feedback. Please try again.";
+      setErrorMsg(message);
+
+      // If backend says user already submitted (409), refresh their review from server
+      if (serverErr?.response?.status === 409) {
+        fetchFeedbacks()
+          .then((res) => {
+            if (!Array.isArray(res?.data)) return;
+            const serverReviews = res.data
+              .filter((item) => item.userId === user.uid)
+              .map((item, idx) => normalizeReview(item, idx));
+            setMyReviews(serverReviews);
+            writeLocalUserReviews(user.uid, serverReviews);
+          })
+          .catch(() => {});
+      }
+    } finally {
+      setSubmitting(false);
     }
-
-    setMyReviews((prev) => {
-      const next = [createdReview, ...prev];
-      writeLocalUserReviews(user.uid, next);
-      return next;
-    });
-
-    setRating(0);
-    setHoverRating(0);
-    setComments("");
-    setSubmitting(false);
-    showStatus("Thank you! Your review has been submitted.");
   };
 
   const startEditing = (review) => {
@@ -315,62 +321,72 @@ export default function Feedback({
     setSavingEdit(true);
     setEditError("");
 
-    let updatedRecord = {
-      ...review,
-      rating: editRating,
-      comments: editComments.trim(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    if (review._id) {
-      try {
-        const serverRes = await updateServerFeedback(review._id, {
-          rating: editRating,
-          comments: editComments.trim(),
-        });
-        if (serverRes?.data) {
-          updatedRecord = normalizeReview(serverRes.data);
-        }
-      } catch (serverErr) {
-        console.warn("[Backend Warning] Could not update feedback on server:", serverErr.message);
+    try {
+      if (!review._id) {
+        throw new Error("This review is not linked to a server record and cannot be edited.");
       }
+
+      const serverRes = await updateServerFeedback(review._id, {
+        rating: editRating,
+        comments: editComments.trim(),
+      });
+      if (!serverRes?.data) {
+        throw new Error("Unexpected response from server while updating feedback.");
+      }
+
+      const updatedRecord = normalizeReview(serverRes.data);
+
+      setMyReviews((prev) => {
+        const next = prev.map((item) => (item.id === review.id ? updatedRecord : item));
+        writeLocalUserReviews(user.uid, next);
+        return next;
+      });
+
+      cancelEditing();
+      showStatus("Your feedback has been updated.");
+    } catch (serverErr) {
+      const message =
+        serverErr?.response?.data?.message ||
+        serverErr?.message ||
+        "Could not update feedback on server. Please try again.";
+      setEditError(message);
+    } finally {
+      setSavingEdit(false);
     }
-
-    setMyReviews((prev) => {
-      const next = prev.map((item) => (item.id === review.id ? updatedRecord : item));
-      writeLocalUserReviews(user.uid, next);
-      return next;
-    });
-
-    setSavingEdit(false);
-    cancelEditing();
-    showStatus("Your feedback has been updated.");
   };
 
   const handleDeleteReview = async (review) => {
     if (!user) return;
     setDeletingInProgress(true);
+    setErrorMsg("");
 
-    if (review._id) {
-      try {
-        await deleteServerFeedback(review._id);
-      } catch (serverErr) {
-        console.warn("[Backend Warning] Could not delete feedback from server:", serverErr.message);
+    try {
+      if (!review._id) {
+        throw new Error("This review is not linked to a server record.");
       }
-    }
+      await deleteServerFeedback(review._id);
 
-    setMyReviews((prev) => {
-      const next = prev.filter((item) => item.id !== review.id);
-      writeLocalUserReviews(user.uid, next);
-      return next;
-    });
+      setMyReviews((prev) => {
+        const next = prev.filter((item) => item.id !== review.id);
+        writeLocalUserReviews(user.uid, next);
+        return next;
+      });
 
-    if (editingId === review.id) {
-      cancelEditing();
+      if (editingId === review.id) {
+        cancelEditing();
+      }
+      setDeletingId(null);
+      showStatus("Feedback deleted.");
+    } catch (serverErr) {
+      const message =
+        serverErr?.response?.data?.message ||
+        serverErr?.message ||
+        "Could not delete feedback from server. Please try again.";
+      setErrorMsg(message);
+      setDeletingId(null);
+    } finally {
+      setDeletingInProgress(false);
     }
-    setDeletingId(null);
-    setDeletingInProgress(false);
-    showStatus("Feedback deleted.");
   };
 
   return (
@@ -458,7 +474,7 @@ export default function Feedback({
                   type="button"
                   onClick={handleGoogleSignIn}
                   disabled={signingIn}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#0284c7] hover:bg-[#0369a1] shadow-xs transition-all shrink-0 cursor-pointer disabled:opacity-60"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#0284c7] hover:bg-[#0369a1] shadow-sm transition-all shrink-0 cursor-pointer disabled:opacity-60"
                 >
                   <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M12.545,10.239v3.821h5.445c-0.712,2.315-2.647,3.972-5.445,3.972c-3.332,0-6.033-2.701-6.033-6.032s2.701-6.032,6.033-6.032c1.498,0,2.866,0.549,3.921,1.453l2.814-2.814C17.503,2.988,15.139,2,12.545,2C7.021,2,2.543,6.477,2.543,12s4.478,10,10.002,10c8.396,0,10.249-7.85,9.426-11.748L12.545,10.239z" />
@@ -533,7 +549,7 @@ export default function Feedback({
                       return (
                         <div
                           key={review.id}
-                          className={`rounded-2xl p-5 sm:p-6 border shadow-xs transition-colors ${
+                          className={`rounded-2xl p-5 sm:p-6 border shadow-sm transition-colors ${
                             isDarkMode
                               ? "bg-slate-900 border-slate-800"
                               : "bg-white border-slate-200/80"
@@ -734,7 +750,7 @@ export default function Feedback({
             {(!user || (!loadingReviews && myReviews.length === 0)) && (
               <form
                 onSubmit={handleSubmit}
-                className={`rounded-2xl p-6 sm:p-8 border shadow-xs transition-colors ${isDarkMode ? "bg-slate-900 border-slate-800" : "bg-white border-slate-200/80"
+                className={`rounded-2xl p-6 sm:p-8 border shadow-sm transition-colors ${isDarkMode ? "bg-slate-900 border-slate-800" : "bg-white border-slate-200/80"
                   }`}
               >
 
@@ -856,7 +872,7 @@ export default function Feedback({
                 <div className="flex items-center gap-3">
                   {user ? (
                     <>
-                      <div className="w-10 h-10 rounded-full bg-[#7c3aed] text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-xs overflow-hidden">
+                      <div className="w-10 h-10 rounded-full bg-[#7c3aed] text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-sm overflow-hidden">
                         {user.photoURL ? (
                           <img
                             src={user.photoURL}
@@ -879,7 +895,7 @@ export default function Feedback({
                     </>
                   ) : (
                     <>
-                      <div className="w-10 h-10 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-500 flex items-center justify-center font-bold text-sm shrink-0 shadow-xs">
+                      <div className="w-10 h-10 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-500 flex items-center justify-center font-bold text-sm shrink-0 shadow-sm">
                         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                         </svg>

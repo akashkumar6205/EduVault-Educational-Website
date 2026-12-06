@@ -4,125 +4,129 @@ import {
 } from "../config/firebaseAdmin.js";
 import { isAdminEmail } from "../utils/adminAccess.js";
 
+function extractBearerToken(authHeader) {
+  if (typeof authHeader !== "string") return null;
+  const match = authHeader.match(/^Bearer\s+(.+)$/i);
+  if (!match) return null;
+  const token = match[1].trim();
+  return token.length > 0 ? token : null;
+}
+
+function isDevAuthAllowed() {
+  return process.env.NODE_ENV === "development" && process.env.ALLOW_DEV_AUTH === "true";
+}
+
+function buildDevUser(headers) {
+  const devUserId = headers["x-user-id"];
+  if (!devUserId || typeof devUserId !== "string" || !devUserId.trim()) {
+    return null;
+  }
+  return {
+    uid: devUserId.trim(),
+    email: typeof headers["x-user-email"] === "string" ? headers["x-user-email"].trim() : "",
+    emailVerified: false,
+    displayName:
+      typeof headers["x-user-name"] === "string" && headers["x-user-name"].trim()
+        ? headers["x-user-name"].trim()
+        : "EduVault Student",
+    photoURL: "",
+    tokenVerified: false,
+  };
+}
+
 function mapDecodedTokenToUser(decoded) {
   return {
     uid: decoded.uid || decoded.user_id || decoded.sub,
     email: decoded.email || "",
-    emailVerified: decoded.email_verified !== false,
+    emailVerified: decoded.email_verified === true,
     displayName: decoded.name || decoded.displayName || "",
     photoURL: decoded.picture || "",
     tokenVerified: true,
   };
 }
 
-function parseUnverifiedJwt(token) {
-  const parts = token.split(".");
-  if (parts.length !== 3) return null;
-  const payload = JSON.parse(Buffer.from(parts[1], "base64").toString("utf-8"));
-  return {
-    uid: payload.user_id || payload.sub || payload.uid,
-    email: payload.email || "",
-    emailVerified: false,
-    displayName: payload.name || payload.displayName || "",
-    photoURL: payload.picture || "",
-    tokenVerified: false,
-  };
-}
-
 /**
  * Authentication Middleware
- * Verifies Firebase ID tokens via Firebase Admin SDK when configured.
- * Dev header fallback (`x-user-id`) is only permitted for non-admin routes in non-production.
+ * Cryptographically verifies Firebase ID tokens via Firebase Admin SDK.
+ * Unverified JWT parsing is disabled; dev header fallback requires explicit
+ * NODE_ENV=development and ALLOW_DEV_AUTH=true.
  */
 export const requireAuth = async (req, res, next) => {
   try {
-    const authHeader = req.headers.authorization;
-    const devUserId = req.headers["x-user-id"];
+    const token = extractBearerToken(req.headers.authorization);
 
-    if (!authHeader && !devUserId) {
-      return res.status(401).json({
-        success: false,
-        message: "Authentication required. Please provide a valid Bearer token or sign in.",
-      });
-    }
-
-    if (authHeader && authHeader.startsWith("Bearer ")) {
-      const token = authHeader.slice(7).trim();
-
-      if (isFirebaseAdminConfigured()) {
-        const decoded = await verifyFirebaseIdToken(token);
-        req.user = mapDecodedTokenToUser(decoded);
-        return next();
-      }
-
-      if (process.env.NODE_ENV !== "production") {
-        const parsed = parseUnverifiedJwt(token);
-        if (parsed?.uid) {
-          req.user = parsed;
+    if (!token) {
+      if (isDevAuthAllowed()) {
+        const devUser = buildDevUser(req.headers);
+        if (devUser) {
+          req.user = devUser;
           return next();
         }
       }
 
       return res.status(401).json({
         success: false,
-        message: "Invalid or expired authentication token.",
+        message: "Authentication required. Please provide a valid Bearer token.",
       });
     }
 
-    if (devUserId && process.env.NODE_ENV !== "production") {
-      req.user = {
-        uid: devUserId,
-        email: req.headers["x-user-email"] || "student@eduvault.io",
-        emailVerified: false,
-        displayName: req.headers["x-user-name"] || "EduVault Student",
-        tokenVerified: false,
-      };
-      return next();
+    if (!isFirebaseAdminConfigured()) {
+      return res.status(503).json({
+        success: false,
+        message: "Authentication service is not configured.",
+      });
     }
 
+    const decoded = await verifyFirebaseIdToken(token);
+    const mappedUser = mapDecodedTokenToUser(decoded);
+    if (!mappedUser.uid) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid authentication token.",
+      });
+    }
+
+    req.user = mappedUser;
+    return next();
+  } catch (_) {
     return res.status(401).json({
       success: false,
       message: "Invalid or expired authentication token.",
-    });
-  } catch (error) {
-    return res.status(401).json({
-      success: false,
-      message: "Authentication failed",
-      error: error.message,
     });
   }
 };
 
 /**
  * Optional Auth Middleware
- * Populates req.user if present, but does not block the request if absent.
+ * Verifies Bearer token if present and populates req.user,
+ * but allows unauthenticated requests to proceed with req.user unset.
  */
 export const optionalAuth = async (req, res, next) => {
-  const authHeader = req.headers.authorization;
-  const devUserId = req.headers["x-user-id"];
+  try {
+    const token = extractBearerToken(req.headers.authorization);
 
-  if (authHeader && authHeader.startsWith("Bearer ")) {
-    try {
-      const token = authHeader.slice(7).trim();
+    if (token) {
       if (isFirebaseAdminConfigured()) {
         const decoded = await verifyFirebaseIdToken(token);
-        req.user = mapDecodedTokenToUser(decoded);
-      } else if (process.env.NODE_ENV !== "production") {
-        const parsed = parseUnverifiedJwt(token);
-        if (parsed?.uid) req.user = parsed;
+        const mappedUser = mapDecodedTokenToUser(decoded);
+        if (mappedUser.uid) {
+          req.user = mappedUser;
+        }
       }
-    } catch (_) {}
-  } else if (devUserId && process.env.NODE_ENV !== "production") {
-    req.user = {
-      uid: devUserId,
-      email: req.headers["x-user-email"] || "student@eduvault.io",
-      emailVerified: false,
-      displayName: req.headers["x-user-name"] || "EduVault Student",
-      tokenVerified: false,
-    };
+      return next();
+    }
+
+    if (isDevAuthAllowed()) {
+      const devUser = buildDevUser(req.headers);
+      if (devUser) {
+        req.user = devUser;
+      }
+    }
+  } catch (_) {
+    // Ignore invalid/expired optional tokens; keep req.user unset
   }
 
-  next();
+  return next();
 };
 
 /**

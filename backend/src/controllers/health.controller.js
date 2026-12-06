@@ -17,14 +17,18 @@ const getDbStateString = (state) => {
 
 export const checkHealth = (req, res) => {
   const dbState = mongoose.connection.readyState;
-  res.status(200).json({
-    success: true,
-    message: "Backend API is up and running",
+  const isConnected = dbState === 1;
+
+  res.status(isConnected ? 200 : 503).json({
+    success: isConnected,
+    message: isConnected
+      ? "Backend API is up and running"
+      : "Backend API is degraded: database is not connected",
     timestamp: new Date().toISOString(),
     database: {
       status: getDbStateString(dbState),
       readyState: dbState,
-      connected: dbState === 1
-    }
+      connected: isConnected,
+    },
   });
 };

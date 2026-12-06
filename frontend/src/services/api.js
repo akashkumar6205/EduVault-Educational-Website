@@ -5,7 +5,7 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000
 
 const api = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 15000,
+  timeout: 45000,
   headers: {
     "Content-Type": "application/json",
   },
@@ -78,6 +78,7 @@ export const recordMaterialDownload = async (id) => {
 export const uploadMaterial = async (data) => {
   const isFormData = data instanceof FormData;
   const response = await api.post("/materials/upload", data, {
+    timeout: 120000,
     headers: isFormData ? { "Content-Type": "multipart/form-data" } : undefined,
   });
   return response.data;
@@ -91,6 +92,7 @@ export const getAdminMaterials = async (params = {}) => {
 export const updateMaterial = async (id, data) => {
   const isFormData = data instanceof FormData;
   const response = await api.put(`/materials/${id}`, data, {
+    timeout: 120000,
     headers: isFormData ? { "Content-Type": "multipart/form-data" } : undefined,
   });
   return response.data;
@@ -130,6 +132,11 @@ export const submitServerFeedback = async (feedbackData) => {
 
 export const fetchFeedbacks = async () => {
   const response = await api.get("/feedback");
+  return response.data;
+};
+
+export const fetchAdminFeedbacks = async (params = {}) => {
+  const response = await api.get("/feedback/admin/all", { params });
   return response.data;
 };
 

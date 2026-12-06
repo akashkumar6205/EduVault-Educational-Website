@@ -54,22 +54,39 @@ export const getBranches = (req, res) => {
   res.status(200).json({ success: true, data: BRANCHES });
 };
 
+const escapeRegex = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 export const getSubjects = async (req, res, next) => {
   try {
-    const { semester, branch = "CSE", course = "B.Tech", search } = req.query;
+    const { semester, branch = "CSE", course, university, search } = req.query;
 
-    const query = {
-      branch: new RegExp(`^${branch}$`, "i"),
-    };
-
-    if (semester) {
-      query.semester = Number(semester);
+    const query = {};
+    if (branch && branch !== "all") {
+      query.branch = new RegExp(`^${escapeRegex(branch.trim())}$`, "i");
+    }
+    if (course && course !== "all") {
+      query.course = new RegExp(`^${escapeRegex(course.trim())}$`, "i");
+    }
+    if (university && university !== "all") {
+      query.university = new RegExp(`^${escapeRegex(university.trim())}$`, "i");
     }
 
-    if (search) {
+    if (semester) {
+      const numericSemester = Number(semester);
+      if (!Number.isInteger(numericSemester) || numericSemester < 1 || numericSemester > 8) {
+        return res.status(400).json({
+          success: false,
+          message: "semester must be an integer between 1 and 8.",
+        });
+      }
+      query.semester = numericSemester;
+    }
+
+    if (search && search.trim()) {
+      const safeSearch = escapeRegex(search.trim());
       query.$or = [
-        { name: { $regex: search, $options: "i" } },
-        { code: { $regex: search, $options: "i" } },
+        { name: { $regex: safeSearch, $options: "i" } },
+        { code: { $regex: safeSearch, $options: "i" } },
       ];
     }
 

@@ -41,9 +41,9 @@ export default function Semester({
     { id: 3, name: "Semester 3", isAvailable: true },
     { id: 4, name: "Semester 4", isAvailable: true },
     { id: 5, name: "Semester 5", isAvailable: true },
-    { id: 6, name: "Semester 6", isAvailable: false },
-    { id: 7, name: "Semester 7", isAvailable: false },
-    { id: 8, name: "Semester 8", isAvailable: false },
+    { id: 6, name: "Semester 6", isAvailable: true },
+    { id: 7, name: "Semester 7", isAvailable: true },
+    { id: 8, name: "Semester 8", isAvailable: true },
   ];
 
   const filteredSemesters = semesters.filter((sem) =>
@@ -127,7 +127,7 @@ export default function Semester({
                 className={`w-full pl-10 pr-8 py-2 rounded-full text-xs border transition-all focus:outline-none focus:ring-2 focus:ring-[#0284c7]/30 ${
                   isDarkMode
                     ? "bg-slate-800/80 border-slate-700 text-slate-200 placeholder-slate-400 focus:bg-slate-800"
-                    : "bg-white border-slate-200 text-slate-700 placeholder-slate-400 shadow-xs focus:border-[#0284c7]/50"
+                    : "bg-white border-slate-200 text-slate-700 placeholder-slate-400 shadow-sm focus:border-[#0284c7]/50"
                 }`}
               />
               {searchQuery && (
@@ -164,7 +164,7 @@ export default function Semester({
               {branch.code || "Branch"}
             </button>
             <span className="text-slate-300 shrink-0">›</span>
-            <span className="bg-[#e0f2fe] text-[#0284c7] font-bold px-3 py-1 rounded-full shadow-xs shrink-0">
+            <span className="bg-[#e0f2fe] text-[#0284c7] font-bold px-3 py-1 rounded-full shadow-sm shrink-0">
               Semester
             </span>
             <span className="text-slate-300 shrink-0">›</span>
@@ -200,7 +200,7 @@ export default function Semester({
             <div className="flex items-center gap-3">
               <button
                 onClick={onNavigateToBranch}
-                className="group inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs hover:border-[#0284c7] hover:bg-[#e0f2fe]/30 dark:hover:bg-slate-800 transition-all cursor-pointer"
+                className="group inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm hover:border-[#0284c7] hover:bg-[#e0f2fe]/30 dark:hover:bg-slate-800 transition-all cursor-pointer"
               >
                 <svg className="w-4 h-4 text-[#0284c7] transition-transform duration-200 group-hover:-translate-x-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
@@ -238,7 +238,7 @@ export default function Semester({
                 className={`group relative rounded-2xl p-4 sm:p-6 border transition-all duration-200 flex flex-col items-center justify-center text-center min-h-[105px] sm:min-h-[125px] ${
                   sem.isAvailable
                     ? isDarkMode
-                      ? "bg-slate-900 border-slate-800 hover:border-[#0284c7]/50 hover:bg-slate-850/80 cursor-pointer"
+                      ? "bg-slate-900 border-slate-800 hover:border-[#0284c7]/50 hover:bg-slate-800/80 cursor-pointer"
                       : "bg-white border-slate-100 shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:shadow-lg hover:border-[#0284c7]/40 hover:-translate-y-0.5 cursor-pointer"
                     : isDarkMode
                       ? "bg-slate-900/40 border-slate-800/80 border-dashed cursor-not-allowed opacity-85"
@@ -249,7 +249,7 @@ export default function Semester({
               >
                 {/* Lock icon for unavailable semesters (6, 7, 8) */}
                 {!sem.isAvailable && (
-                  <div className="absolute top-3 right-3 w-6 h-6 rounded-full border border-slate-200 dark:border-slate-700 bg-white  flex items-center justify-center text-slate-400 shadow-xs">
+                  <div className="absolute top-3 right-3 w-6 h-6 rounded-full border border-slate-200 dark:border-slate-700 bg-white  flex items-center justify-center text-slate-400 shadow-sm">
                     <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                     </svg>

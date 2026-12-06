@@ -7,7 +7,10 @@ import {
   uploadMaterial,
   updateMaterial,
   deleteMaterial,
+  fetchAdminFeedbacks,
 } from "../services/api";
+
+const isSafeHttpUrl = (url) => typeof url === "string" && /^https?:\/\//i.test(url.trim());
 import {
   rgpvUnitsMap,
   RGPV_SUBJECTS_BY_SEMESTER,
@@ -92,8 +95,12 @@ export default function Admin({
 
   const [bookmarkCount, setBookmarkCount] = useState(() => getBookmarkCount());
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [adminTab, setAdminTab] = useState("resources"); // "resources" | "feedback"
 
   const [materials, setMaterials] = useState([]);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
   const [counts, setCounts] = useState({
     all: 0,
     "handwritten-notes": 0,
@@ -105,6 +112,14 @@ export default function Admin({
   });
   const [loadingList, setLoadingList] = useState(false);
   const [listError, setListError] = useState("");
+
+  // Admin Feedback Viewer State
+  const [feedbacks, setFeedbacks] = useState([]);
+  const [feedbackPage, setFeedbackPage] = useState(1);
+  const [feedbackTotalPages, setFeedbackTotalPages] = useState(1);
+  const [feedbackStats, setFeedbackStats] = useState({ totalReviews: 0, avgRating: 0 });
+  const [loadingFeedbacks, setLoadingFeedbacks] = useState(false);
+  const [feedbackError, setFeedbackError] = useState("");
 
   // Filters
   const [activeType, setActiveType] = useState("all");
@@ -144,7 +159,8 @@ export default function Admin({
     setListError("");
     try {
       const params = {
-        limit: 100,
+        page,
+        limit: 25,
         status: statusFilter,
       };
       if (activeType !== "all") params.resourceType = activeType;
@@ -154,6 +170,8 @@ export default function Admin({
 
       const res = await getAdminMaterials(params);
       setMaterials(res?.data || []);
+      setTotalPages(Math.max(1, res?.pages || 1));
+      setTotalItems(res?.total || (res?.data?.length ?? 0));
       if (res?.counts) setCounts(res.counts);
     } catch (err) {
       setListError(
@@ -164,13 +182,39 @@ export default function Admin({
     } finally {
       setLoadingList(false);
     }
-  }, [user, isAdmin, activeType, semesterFilter, subjectFilter, statusFilter, searchQuery]);
+  }, [user, isAdmin, page, activeType, semesterFilter, subjectFilter, statusFilter, searchQuery]);
+
+  const fetchFeedbackList = useCallback(async () => {
+    if (!user || !isAdmin) return;
+    setLoadingFeedbacks(true);
+    setFeedbackError("");
+    try {
+      const res = await fetchAdminFeedbacks({ page: feedbackPage, limit: 20 });
+      setFeedbacks(Array.isArray(res?.data) ? res.data : []);
+      setFeedbackTotalPages(Math.max(1, res?.pages || 1));
+      if (res?.stats) setFeedbackStats(res.stats);
+    } catch (err) {
+      setFeedbackError(
+        err?.response?.data?.message || err?.message || "Failed to load student feedback."
+      );
+    } finally {
+      setLoadingFeedbacks(false);
+    }
+  }, [user, isAdmin, feedbackPage]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [activeType, semesterFilter, subjectFilter, statusFilter, searchQuery]);
 
   useEffect(() => {
     if (isAdmin && !roleLoading) {
-      fetchAdminResources();
+      if (adminTab === "resources") {
+        fetchAdminResources();
+      } else {
+        fetchFeedbackList();
+      }
     }
-  }, [isAdmin, roleLoading, fetchAdminResources]);
+  }, [isAdmin, roleLoading, adminTab, fetchAdminResources, fetchFeedbackList]);
 
   const filterSubjectOptions = useMemo(() => {
     if (semesterFilter !== "all") {
@@ -454,21 +498,46 @@ export default function Admin({
               {/* Top Heading & Primary Action */}
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold bg-amber-100    mb-2">
-                    <span className="w-2 h-2 rounded-full " />
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 mb-2">
+                    <span className="w-2 h-2 rounded-full bg-amber-500" />
                     Admin Resource Manager · {user.email}
                   </div>
                   <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
-                    Admin Panel — Study Resources
+                    Admin Panel — {adminTab === "resources" ? "Study Resources" : "Student Feedback"}
                   </h1>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    Upload, edit, hide/remove, and permanently delete Handwritten Notes, PYQs, Syllabus, and Important Questions.
+                    {adminTab === "resources"
+                      ? "Upload, edit, hide/remove, and permanently delete Handwritten Notes, PYQs, Syllabus, and Important Questions."
+                      : "Review ratings and comments submitted by signed-in students."}
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="inline-flex p-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+                    <button
+                      onClick={() => setAdminTab("resources")}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        adminTab === "resources"
+                          ? "bg-[#0284c7] text-white"
+                          : "text-slate-500 hover:text-slate-800 dark:hover:text-white"
+                      }`}
+                    >
+                      Resources
+                    </button>
+                    <button
+                      onClick={() => setAdminTab("feedback")}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        adminTab === "feedback"
+                          ? "bg-[#0284c7] text-white"
+                          : "text-slate-500 hover:text-slate-800 dark:hover:text-white"
+                      }`}
+                    >
+                      Student Feedback
+                    </button>
+                  </div>
+
                   <button
-                    onClick={fetchAdminResources}
+                    onClick={adminTab === "resources" ? fetchAdminResources : fetchFeedbackList}
                     className={`px-3.5 py-2.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                       isDarkMode
                         ? "border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200"
@@ -477,17 +546,125 @@ export default function Admin({
                   >
                     Refresh
                   </button>
-                  <button
-                    onClick={openCreateModal}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-[#0284c7] hover:bg-[#0369a1] text-white shadow-sm transition-colors cursor-pointer"
-                  >
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 4v16m8-8H4" />
-                    </svg>
-                    <span>Add Resource</span>
-                  </button>
+                  {adminTab === "resources" && (
+                    <button
+                      onClick={openCreateModal}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-[#0284c7] hover:bg-[#0369a1] text-white shadow-sm transition-colors cursor-pointer"
+                    >
+                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 4v16m8-8H4" />
+                      </svg>
+                      <span>Add Resource</span>
+                    </button>
+                  )}
                 </div>
               </div>
+
+              {adminTab === "feedback" ? (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div
+                      className={`p-4 rounded-2xl border ${
+                        isDarkMode ? "bg-slate-900 border-slate-800" : "bg-white border-slate-100 shadow-sm"
+                      }`}
+                    >
+                      <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        Total Reviews
+                      </p>
+                      <p className="text-xl font-black mt-1">{feedbackStats.totalReviews}</p>
+                    </div>
+                    <div
+                      className={`p-4 rounded-2xl border ${
+                        isDarkMode ? "bg-slate-900 border-slate-800" : "bg-white border-slate-100 shadow-sm"
+                      }`}
+                    >
+                      <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        Average Rating
+                      </p>
+                      <p className="text-xl font-black mt-1 text-amber-500">
+                        {feedbackStats.avgRating ? `${feedbackStats.avgRating} ★` : "—"}
+                      </p>
+                    </div>
+                  </div>
+
+                  {feedbackError && (
+                    <div className="p-4 rounded-2xl border border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300 text-xs font-medium">
+                      {feedbackError}
+                    </div>
+                  )}
+
+                  <div
+                    className={`rounded-2xl border overflow-hidden ${
+                      isDarkMode ? "bg-slate-900 border-slate-800" : "bg-white border-slate-100 shadow-sm"
+                    }`}
+                  >
+                    {loadingFeedbacks ? (
+                      <div className="p-12 flex flex-col items-center justify-center gap-3">
+                        <div className="w-8 h-8 border-4 border-[#0284c7] border-t-transparent rounded-full animate-spin" />
+                        <p className="text-xs text-slate-400">Loading student feedback...</p>
+                      </div>
+                    ) : feedbacks.length === 0 ? (
+                      <div className="p-12 text-center">
+                        <p className="text-sm font-bold">No student reviews yet</p>
+                        <p className="text-xs text-slate-400 mt-1">
+                          Submitted ratings and comments will appear here.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {feedbacks.map((fb) => (
+                          <div key={fb._id} className="p-4 sm:p-5 space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <span className="text-sm font-bold">{fb.userName || "Student"}</span>
+                                {fb.userEmail && (
+                                  <span className="text-[11px] text-slate-400">({fb.userEmail})</span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/15 text-amber-500">
+                                  {"★".repeat(fb.rating || 0)}{"☆".repeat(Math.max(0, 5 - (fb.rating || 0)))}
+                                </span>
+                                <span className="text-[11px] text-slate-400">
+                                  {fb.createdAt ? new Date(fb.createdAt).toLocaleDateString() : ""}
+                                </span>
+                              </div>
+                            </div>
+                            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                              {fb.comments}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {feedbackTotalPages > 1 && (
+                    <div className="flex items-center justify-between text-xs pt-2">
+                      <span className="text-slate-400">
+                        Page {feedbackPage} of {feedbackTotalPages}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          disabled={feedbackPage <= 1}
+                          onClick={() => setFeedbackPage((p) => Math.max(1, p - 1))}
+                          className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 disabled:opacity-40 cursor-pointer"
+                        >
+                          Previous
+                        </button>
+                        <button
+                          disabled={feedbackPage >= feedbackTotalPages}
+                          onClick={() => setFeedbackPage((p) => Math.min(feedbackTotalPages, p + 1))}
+                          className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 disabled:opacity-40 cursor-pointer"
+                        >
+                          Next
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <>
 
               {/* Stats Cards */}
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -519,7 +696,7 @@ export default function Admin({
                           ? "border-[#0284c7] ring-2 ring-[#0284c7]/20 bg-sky-50/50 dark:bg-sky-950/30"
                           : isDarkMode
                           ? "bg-slate-900 border-slate-800 hover:border-slate-700"
-                          : "bg-white border-slate-100 hover:border-slate-200 shadow-xs"
+                          : "bg-white border-slate-100 hover:border-slate-200 shadow-sm"
                       }`}
                     >
                       <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
@@ -536,7 +713,7 @@ export default function Admin({
                 className={`p-4 rounded-2xl border flex flex-wrap items-center gap-3 ${
                   isDarkMode
                     ? "bg-slate-900 border-slate-800"
-                    : "bg-white border-slate-100 shadow-xs"
+                    : "bg-white border-slate-100 shadow-sm"
                 }`}
               >
                 {/* Category Tabs */}
@@ -645,7 +822,7 @@ export default function Admin({
                 className={`rounded-2xl border overflow-hidden ${
                   isDarkMode
                     ? "bg-slate-900 border-slate-800"
-                    : "bg-white border-slate-100 shadow-xs"
+                    : "bg-white border-slate-100 shadow-sm"
                 }`}
               >
                 {loadingList ? (
@@ -678,7 +855,7 @@ export default function Admin({
                       return (
                         <div
                           key={item._id}
-                          className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors"
+                          className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors"
                         >
                           <div className="min-w-0 flex-1 space-y-1.5">
                             <div className="flex flex-wrap items-center gap-2">
@@ -687,7 +864,7 @@ export default function Admin({
                               >
                                 {typeInfo.shortLabel}
                               </span>
-                              <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 dark:bg-slate-800  dark:text-slate-200">
+                              <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
                                 {item.subjectCode}
                               </span>
                               <span className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -711,7 +888,7 @@ export default function Admin({
                               <span
                                 className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                                   isPublished
-                                    ? "bg-emerald-100 text-emerald-700  dark:text-emerald-300"
+                                    ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
                                     : "bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
                                 }`}
                               >
@@ -738,7 +915,7 @@ export default function Admin({
 
                           {/* Row Action Buttons */}
                           <div className="flex flex-wrap items-center gap-2 shrink-0">
-                            {item.file?.url && (
+                            {isSafeHttpUrl(item.file?.url) && (
                               <button
                                 onClick={() => setPreviewMaterial(item)}
                                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
@@ -753,7 +930,7 @@ export default function Admin({
 
                             <button
                               onClick={() => openEditModal(item)}
-                              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-50 text-[#0284c7] hover:bg-sky-100  dark:text-sky-300 dark:hover:bg-sky-950 transition-colors cursor-pointer"
+                              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-50 text-[#0284c7] hover:bg-sky-100 dark:bg-sky-950/50 dark:text-sky-300 dark:hover:bg-sky-950 transition-colors cursor-pointer"
                             >
                               Edit
                             </button>
@@ -763,7 +940,7 @@ export default function Admin({
                               onClick={() => handleToggleVisibility(item)}
                               className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
                                 isPublished
-                                  ? "bg-amber-50 text-amber-700 hover:bg-amber-100  dark:text-amber-300"
+                                  ? "bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-950/50 dark:text-amber-300"
                                   : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300"
                               }`}
                             >
@@ -776,7 +953,7 @@ export default function Admin({
 
                             <button
                               onClick={() => setDeleteTarget(item)}
-                              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-red-50 text-red-600 hover:bg-red-100  dark:text-red-300 dark:hover:bg-red-950/70 transition-colors cursor-pointer"
+                              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-950/50 dark:text-red-300 dark:hover:bg-red-950/70 transition-colors cursor-pointer"
                             >
                               Delete
                             </button>
@@ -787,6 +964,32 @@ export default function Admin({
                   </div>
                 )}
               </div>
+
+              {totalPages > 1 && (
+                <div className="flex items-center justify-between text-xs pt-1">
+                  <span className="text-slate-400">
+                    Page {page} of {totalPages} ({totalItems} resources)
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      disabled={page <= 1}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 disabled:opacity-40 cursor-pointer"
+                    >
+                      Previous
+                    </button>
+                    <button
+                      disabled={page >= totalPages}
+                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 disabled:opacity-40 cursor-pointer"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              )}
+              </>
+              )}
             </div>
           )}
         </main>
@@ -804,7 +1007,7 @@ export default function Admin({
 
       {/* ─── Add / Edit Resource Modal ─── */}
       {showFormModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-sm">
           <div
             className={`w-full max-w-2xl max-h-[92vh] flex flex-col rounded-2xl border shadow-2xl overflow-hidden ${
               isDarkMode
@@ -1188,7 +1391,7 @@ export default function Admin({
 
       {/* ─── Delete Confirmation Modal ─── */}
       {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div
             className={`w-full max-w-md rounded-2xl border p-6 shadow-2xl ${
               isDarkMode
@@ -1232,7 +1435,7 @@ export default function Admin({
 
       {/* ─── Document Preview Modal ─── */}
       {previewMaterial && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/75 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/75 backdrop-blur-sm">
           <div
             className={`w-full max-w-5xl h-[88vh] flex flex-col rounded-2xl border shadow-2xl overflow-hidden ${
               isDarkMode
@@ -1248,14 +1451,16 @@ export default function Admin({
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <a
-                  href={previewMaterial.file?.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#0284c7] text-white hover:bg-[#0369a1]"
-                >
-                  Open in New Tab
-                </a>
+                {isSafeHttpUrl(previewMaterial.file?.url) && (
+                  <a
+                    href={previewMaterial.file?.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#0284c7] text-white hover:bg-[#0369a1]"
+                  >
+                    Open in New Tab
+                  </a>
+                )}
                 <button
                   onClick={() => setPreviewMaterial(null)}
                   className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
@@ -1264,11 +1469,17 @@ export default function Admin({
                 </button>
               </div>
             </div>
-            <iframe
-              src={previewMaterial.file?.url}
-              title={previewMaterial.title}
-              className="w-full flex-1 border-0 bg-slate-100 dark:bg-slate-950"
-            />
+            {isSafeHttpUrl(previewMaterial.file?.url) ? (
+              <iframe
+                src={previewMaterial.file?.url}
+                title={previewMaterial.title}
+                className="w-full flex-1 border-0 bg-slate-100 dark:bg-slate-950"
+              />
+            ) : (
+              <div className="flex-1 flex items-center justify-center text-xs text-rose-500 p-6">
+                Invalid or unsafe preview URL.
+              </div>
+            )}
           </div>
         </div>
       )}

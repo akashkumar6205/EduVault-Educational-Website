@@ -17,6 +17,8 @@ import AppHeader from "../components/AppHeader";
 import AppSidebar from "../components/AppSidebar";
 import GuestSignInModal from "../components/GuestSignInModal";
 
+const isSafeHttpUrl = (url) => typeof url === "string" && /^https?:\/\//i.test(url.trim());
+
 export default function Resources({
   university = { code: "RGPV", name: "Rajiv Gandhi Proudyogiki Vishwavidyalaya" },
   course = { id: "btech", code: "B.Tech", name: "Bachelor of Technology", duration: "4 Years · 8 Semesters" },
@@ -44,9 +46,12 @@ export default function Resources({
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedResource, setSelectedResource] = useState(null);
   const [showPdfViewer, setShowPdfViewer] = useState(false);
+  const [viewerMaterial, setViewerMaterial] = useState(null);
+  const [activeListCategory, setActiveListCategory] = useState(null);
   const [pdfLoading, setPdfLoading] = useState(true);
-  const [syllabusMaterial, setSyllabusMaterial] = useState(null);
-  const [loadingSyllabus, setLoadingSyllabus] = useState(false);
+  const [subjectMaterials, setSubjectMaterials] = useState([]);
+  const [loadingMaterials, setLoadingMaterials] = useState(false);
+  const [materialsError, setMaterialsError] = useState("");
   const [bookmarkCount, setBookmarkCount] = useState(() => getBookmarkCount());
   const [toastMessage, setToastMessage] = useState("");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -67,73 +72,88 @@ export default function Resources({
     return () => window.removeEventListener("eduvault_bookmarks_changed", handleBookmarkChange);
   }, [syllabusBookmarkId]);
 
-  // Fetch syllabus material if uploaded to backend
-  useEffect(() => {
+  const loadSubjectMaterials = () => {
     if (!subject?.code) return;
-    setLoadingSyllabus(true);
+    setLoadingMaterials(true);
+    setMaterialsError("");
     getMaterials({
       subjectCode: subject.code,
-      resourceType: "syllabus",
+      branch: branch?.code,
+      limit: 100,
     })
       .then((res) => {
-        if (res?.data && res.data.length > 0) {
-          setSyllabusMaterial(res.data[0]);
-        } else {
-          setSyllabusMaterial({
-            _id: `syllabus-${subject.code}`,
-            title: `${subject.code} Official RGPV Syllabus`,
-            file: {
-              url: `https://ik.imagekit.io/eduvault_demo/syllabus/${subject.code.replace("-", "")}_Syllabus.pdf`,
-              fileName: `${subject.code}_Official_Syllabus.pdf`,
-              pagesCount: 4,
-            },
-            author: "RGPV Academic Council",
-          });
-        }
+        setSubjectMaterials(Array.isArray(res?.data) ? res.data : []);
       })
-      .catch(() => {
-        setSyllabusMaterial({
-          _id: `syllabus-${subject.code}`,
-          title: `${subject.code} Official RGPV Syllabus`,
-          file: {
-            url: `https://ik.imagekit.io/eduvault_demo/syllabus/${subject.code.replace("-", "")}_Syllabus.pdf`,
-            fileName: `${subject.code}_Official_Syllabus.pdf`,
-            pagesCount: 4,
-          },
-          author: "RGPV Academic Council",
-        });
+      .catch((err) => {
+        setSubjectMaterials([]);
+        setMaterialsError(err?.response?.data?.message || err?.message || "Failed to load materials.");
       })
-      .finally(() => setLoadingSyllabus(false));
-  }, [subject]);
+      .finally(() => setLoadingMaterials(false));
+  };
+
+  useEffect(() => {
+    loadSubjectMaterials();
+  }, [subject?.code, branch?.code]);
+
+  const notesMaterials = subjectMaterials.filter((m) => m.resourceType === "handwritten-notes");
+  const pyqMaterials = subjectMaterials.filter((m) => m.resourceType === "pyq");
+  const syllabusMaterial = subjectMaterials.find((m) => m.resourceType === "syllabus") || null;
+  const importantMaterials = subjectMaterials.filter((m) => m.resourceType === "unit-wise-important");
 
   const showToast = (msg) => {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(""), 2800);
+    setTimeout(() => setToastMessage(""), 3000);
   };
 
-  const defaultSyllabusUrl =
-    syllabusMaterial?.file?.url ||
-    `https://ik.imagekit.io/eduvault_demo/syllabus/${(subject?.code || "BT101").replace("-", "")}_Syllabus.pdf`;
+  const syllabusUrl = isSafeHttpUrl(syllabusMaterial?.file?.url) ? syllabusMaterial.file.url : "";
+  const activeViewerUrl = isSafeHttpUrl(viewerMaterial?.file?.url) ? viewerMaterial.file.url : "";
 
-  const handleOpenSyllabusPdf = () => {
-    if (syllabusMaterial?._id && !syllabusMaterial._id.startsWith("syllabus-")) {
-      recordMaterialView(syllabusMaterial._id).catch(() => { });
+  const openMaterialInViewer = (mat) => {
+    if (!mat || !isSafeHttpUrl(mat?.file?.url)) {
+      showToast("This document does not have a valid PDF file attached yet.");
+      return;
     }
+    if (mat._id) {
+      recordMaterialView(mat._id).catch(() => {});
+    }
+    setViewerMaterial(mat);
     setPdfLoading(true);
     setShowPdfViewer(true);
   };
 
+  const handleDownloadMaterial = async (mat, fallbackName, e) => {
+    if (e) e.stopPropagation();
+    const url = mat?.file?.url;
+    if (!isSafeHttpUrl(url)) {
+      showToast("No uploaded PDF is available to download yet.");
+      return;
+    }
+    if (mat?._id) {
+      recordMaterialDownload(mat._id).catch(() => {});
+    }
+    const fileName = mat?.file?.fileName || fallbackName || `${subject?.code || "Document"}.pdf`;
+    showToast(`Downloading ${fileName}...`);
+    await downloadPdfFile(url, fileName);
+  };
+
+  const handleOpenSyllabusPdf = () => {
+    if (!syllabusUrl) {
+      showToast(`Syllabus PDF hasn't been uploaded yet for ${subject?.code || "this subject"}.`);
+      return;
+    }
+    openMaterialInViewer(syllabusMaterial);
+  };
+
   const handleDownloadSyllabusPdf = async (e) => {
     if (e) e.stopPropagation();
-    if (syllabusMaterial?._id && !syllabusMaterial._id.startsWith("syllabus-")) {
-      recordMaterialDownload(syllabusMaterial._id).catch(() => { });
+    if (!syllabusUrl) {
+      showToast(`Syllabus PDF hasn't been uploaded yet for ${subject?.code || "this subject"}.`);
+      return;
     }
-    const fileName =
-      syllabusMaterial?.file?.fileName ||
-      `${(subject?.code || "BT101").replace("-", "")}_Official_Syllabus.pdf`;
-
-    showToast(`Downloading ${fileName}...`);
-    await downloadPdfFile(defaultSyllabusUrl, fileName);
+    await handleDownloadMaterial(
+      syllabusMaterial,
+      `${(subject?.code || "Subject").replace("-", "")}_Official_Syllabus.pdf`
+    );
   };
 
   const handleToggleSyllabusBookmark = (e) => {
@@ -141,6 +161,10 @@ export default function Resources({
     if (!user) {
       setPendingResource(resourcesList.find((r) => r.id === "syllabus") || null);
       setShowGuestModal(true);
+      return;
+    }
+    if (!syllabusUrl) {
+      showToast("Cannot bookmark syllabus before its PDF is uploaded.");
       return;
     }
     const itemToSave = {
@@ -154,7 +178,8 @@ export default function Resources({
       branch: branch.code,
       university: university.code,
       description: `Official RGPV curriculum outline for ${subject.name} (${subject.code})`,
-      fileUrl: defaultSyllabusUrl,
+      fileUrl: syllabusUrl,
+      materialId: syllabusMaterial?._id || null,
       date: "Saved",
     };
 
@@ -167,12 +192,43 @@ export default function Resources({
     );
   };
 
+  const handleToggleMaterialBookmark = (mat, type, categoryLabel, e) => {
+    if (e) e.stopPropagation();
+    if (!user) {
+      setShowGuestModal(true);
+      return;
+    }
+    const bmId = `mat-${mat._id}`;
+    const itemToSave = {
+      id: bmId,
+      type,
+      categoryLabel,
+      title: mat.title || `${subject.code} ${categoryLabel}`,
+      subject: subject.name,
+      subjectCode: mat.subjectCode || subject.code,
+      semester: semester.name,
+      branch: mat.branch || branch.code,
+      university: mat.university || university.code,
+      unit: mat.unitNumber || "",
+      year: mat.year || "",
+      frequency: mat.frequency || "",
+      author: mat.author || "EduVault",
+      description: mat.description || `${categoryLabel} for ${subject.name}`,
+      fileUrl: isSafeHttpUrl(mat?.file?.url) ? mat.file.url : "",
+      materialId: mat._id,
+      date: "Saved",
+    };
+    const res = toggleBookmark(itemToSave);
+    setBookmarkCount(getBookmarkCount());
+    showToast(res.bookmarked ? `Saved "${itemToSave.title}" to Bookmarks!` : `Removed from Bookmarks`);
+  };
+
     // Four resources requested
     const resourcesList = [
       {
         id: "handwritten-notes",
         name: "Handwritten Notes",
-        subtitle: "Verified chapter-wise notes",
+        subtitle: notesMaterials.length > 0 ? `${notesMaterials.length} file${notesMaterials.length > 1 ? "s" : ""} uploaded` : "Verified chapter-wise notes",
         actionText: "Browse Units →",
         icon: (
           <svg className="w-6 h-6 text-[#0284c7]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -183,7 +239,7 @@ export default function Resources({
       {
         id: "pyq",
         name: "PYQ",
-        subtitle: "Previous year question papers",
+        subtitle: pyqMaterials.length > 0 ? `${pyqMaterials.length} paper${pyqMaterials.length > 1 ? "s" : ""} available` : "Previous year question papers",
         actionText: "View PYQs →",
         icon: (
           <svg className="w-6 h-6 text-[#0284c7]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -194,8 +250,8 @@ export default function Resources({
       {
         id: "syllabus",
         name: "Syllabus",
-        subtitle: "Official RGPV curriculum outline",
-        actionText: "View PDF →",
+        subtitle: loadingMaterials ? "Checking availability..." : syllabusUrl ? "Official PDF available" : "Not uploaded yet",
+        actionText: syllabusUrl ? "View PDF →" : "Check Status →",
         icon: (
           <svg className="w-6 h-6 text-[#0284c7]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
@@ -205,7 +261,7 @@ export default function Resources({
       {
         id: "unit-wise-important",
         name: "Unit Wise Important",
-        subtitle: "High-yield repeated exam topics",
+        subtitle: importantMaterials.length > 0 ? `${importantMaterials.length} guide${importantMaterials.length > 1 ? "s" : ""} available` : "High-yield repeated exam topics",
         actionText: "View Topics →",
         icon: (
           <svg className="w-6 h-6 text-[#0284c7]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -227,6 +283,9 @@ export default function Resources({
         onNavigateToUnit(res, subject);
       } else if (res.id === "syllabus") {
         handleOpenSyllabusPdf();
+      } else if (res.id === "pyq" || res.id === "unit-wise-important") {
+        setActiveListCategory(res.id);
+        if (onSelectResource) onSelectResource(res);
       } else if (onSelectResource) {
         onSelectResource(res);
       }
@@ -235,11 +294,31 @@ export default function Resources({
     const handleResourceClick = (res) => {
       if (!user) {
         setPendingResource(res);
+        try {
+          sessionStorage.setItem(
+            "eduvault_pending_guest_action",
+            JSON.stringify({ page: "resources", subjectCode: subject?.code, resourceId: res.id })
+          );
+        } catch (_) {}
         setShowGuestModal(true);
         return;
       }
       openResource(res);
     };
+
+    useEffect(() => {
+      if (!user || loadingMaterials) return;
+      try {
+        const raw = sessionStorage.getItem("eduvault_pending_guest_action");
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed?.page === "resources" && parsed?.subjectCode === subject?.code && parsed?.resourceId) {
+          sessionStorage.removeItem("eduvault_pending_guest_action");
+          const match = resourcesList.find((r) => r.id === parsed.resourceId);
+          if (match) openResource(match);
+        }
+      } catch (_) {}
+    }, [user, loadingMaterials, subject?.code]);
 
     return (
       <div className={`min-h-screen ${isDarkMode ? "bg-slate-950 text-slate-100" : "bg-[#f8fafd] text-slate-800"} flex flex-col font-sans transition-colors duration-200`}>
@@ -313,7 +392,7 @@ export default function Resources({
                   placeholder="Search resources (notes, pyq, syllabus)..."
                   className={`w-full pl-10 pr-8 py-2 rounded-full text-xs border transition-all focus:outline-none focus:ring-2 focus:ring-[#0284c7]/30 ${isDarkMode
                     ? "bg-slate-800/80 border-slate-700 text-slate-200 placeholder-slate-400 focus:bg-slate-800"
-                    : "bg-white border-slate-200 text-slate-700 placeholder-slate-400 shadow-xs focus:border-[#0284c7]/50"
+                    : "bg-white border-slate-200 text-slate-700 placeholder-slate-400 shadow-sm focus:border-[#0284c7]/50"
                     }`}
                 />
                 {searchQuery && (
@@ -364,7 +443,7 @@ export default function Resources({
                 {subject.code || subject.name || "Subject"}
               </button>
               <span className="text-slate-300 shrink-0">›</span>
-              <span className="bg-[#e0f2fe] text-[#0284c7] font-bold px-3 py-1 rounded-full shadow-xs shrink-0">
+              <span className="bg-[#e0f2fe] text-[#0284c7] font-bold px-3 py-1 rounded-full shadow-sm shrink-0">
                 Resources
               </span>
             </div>
@@ -391,7 +470,7 @@ export default function Resources({
               <div className="flex items-center gap-3">
                 <button
                   onClick={onNavigateToSubject}
-                  className="group inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs hover:border-[#0284c7] hover:bg-[#e0f2fe]/30 dark:hover:bg-slate-800 transition-all cursor-pointer"
+                  className="group inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm hover:border-[#0284c7] hover:bg-[#e0f2fe]/30 dark:hover:bg-slate-800 transition-all cursor-pointer"
                 >
                   <svg className="w-4 h-4 text-[#0284c7] transition-transform duration-200 group-hover:-translate-x-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
@@ -430,7 +509,7 @@ export default function Resources({
                     key={res.id}
                     onClick={() => handleResourceClick(res)}
                     className={`group relative rounded-2xl p-6 border transition-all duration-200 flex flex-col items-center justify-between text-center cursor-pointer min-h-[175px] sm:min-h-[190px] ${isDarkMode
-                      ? " border-slate-800 hover:border-[#0284c7]/50 hover:bg-slate-850/80"
+                      ? "bg-slate-900 border-slate-800 hover:border-[#0284c7]/50 hover:bg-slate-800/80"
                       : "bg-white border-slate-100 shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:shadow-lg hover:border-[#0284c7]/40 hover:-translate-y-0.5"
                       } ${selectedResource?.id === res.id ? "ring-2 ring-[#0284c7] border-[#0284c7]" : ""
                       }`}
@@ -484,9 +563,166 @@ export default function Resources({
           </main>
         </div>
 
-        {/* ─── In-App Official Syllabus PDF Viewer Modal with Loading Effect ─── */}
-        {showPdfViewer && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 md:p-6 bg-black/75 backdrop-blur-xs animate-fade-in">
+        {/* ─── PYQ & Unit-Wise Important Materials List Modal ─── */}
+        {activeListCategory && (
+          <div className="fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-5 bg-black/70 backdrop-blur-sm animate-fade-in">
+            <div
+              className={`w-full max-w-3xl max-h-[88dvh] flex flex-col rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden border ${
+                isDarkMode
+                  ? "bg-slate-900 border-slate-800 text-slate-100"
+                  : "bg-white border-slate-100 text-slate-800"
+              }`}
+            >
+              <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-sky-100 dark:bg-sky-950 text-[#0284c7] dark:text-sky-300">
+                    {subject.code} • {branch.code}
+                  </span>
+                  <h3 className="text-base sm:text-lg font-bold mt-1">
+                    {activeListCategory === "pyq"
+                      ? "Previous Year Question Papers (PYQ)"
+                      : "Unit-Wise Important Topics"}
+                  </h3>
+                </div>
+                <button
+                  onClick={() => setActiveListCategory(null)}
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  title="Close"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-5 space-y-3">
+                {(() => {
+                  const list = activeListCategory === "pyq" ? pyqMaterials : importantMaterials;
+                  const bookmarkType = activeListCategory === "pyq" ? "pyq" : "important";
+                  const categoryLabel =
+                    activeListCategory === "pyq" ? "PYQ Paper" : "Important Questions";
+
+                  if (loadingMaterials) {
+                    return (
+                      <div className="py-12 text-center text-xs text-slate-400">
+                        Loading {categoryLabel.toLowerCase()}...
+                      </div>
+                    );
+                  }
+
+                  if (materialsError) {
+                    return (
+                      <div className="py-10 text-center space-y-3">
+                        <p className="text-xs text-rose-500">{materialsError}</p>
+                        <button
+                          onClick={loadSubjectMaterials}
+                          className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#0284c7] text-white cursor-pointer"
+                        >
+                          Retry
+                        </button>
+                      </div>
+                    );
+                  }
+
+                  if (list.length === 0) {
+                    return (
+                      <div className="py-12 text-center">
+                        <p className="text-sm font-bold">
+                          No {activeListCategory === "pyq" ? "PYQ papers" : "important topic guides"} uploaded yet
+                        </p>
+                        <p className="text-xs text-slate-400 mt-1">
+                          Uploaded materials for {subject.code} ({branch.code}) will appear here automatically.
+                        </p>
+                      </div>
+                    );
+                  }
+
+                  return list.map((mat) => {
+                    const bmId = `mat-${mat._id}`;
+                    const bookmarked = isBookmarked(bmId);
+                    return (
+                      <div
+                        key={mat._id}
+                        className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all ${
+                          isDarkMode
+                            ? "bg-slate-800/50 border-slate-700/70 hover:border-[#0284c7]/50"
+                            : "bg-slate-50/70 border-slate-200/80 hover:border-[#0284c7]/40"
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h4 className="text-sm font-bold truncate">{mat.title}</h4>
+                            {mat.year && (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-400">
+                                {mat.year}
+                              </span>
+                            )}
+                            {mat.unitNumber && (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-500">
+                                {mat.unitNumber}
+                              </span>
+                            )}
+                          </div>
+                          {mat.description && (
+                            <p className="text-xs text-slate-400 mt-1 line-clamp-2">{mat.description}</p>
+                          )}
+                          <p className="text-[11px] text-slate-400 mt-1.5">
+                            {mat.author || "EduVault"} • {mat.file?.pagesCount || 1} page
+                            {(mat.file?.pagesCount || 1) > 1 ? "s" : ""}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            onClick={(e) =>
+                              handleToggleMaterialBookmark(mat, bookmarkType, categoryLabel, e)
+                            }
+                            className={`p-2 rounded-xl border text-xs cursor-pointer transition-colors ${
+                              bookmarked
+                                ? "bg-sky-500/15 border-sky-500/40 text-[#0284c7]"
+                                : "border-slate-300 dark:border-slate-600 text-slate-400 hover:text-[#0284c7]"
+                            }`}
+                            title={bookmarked ? "Remove bookmark" : "Bookmark"}
+                          >
+                            <svg
+                              className="w-4 h-4"
+                              fill={bookmarked ? "currentColor" : "none"}
+                              viewBox="0 0 24 24"
+                              stroke="currentColor"
+                            >
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth="2"
+                                d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"
+                              />
+                            </svg>
+                          </button>
+
+                          <button
+                            onClick={(e) => handleDownloadMaterial(mat, `${mat.title || subject.code}.pdf`, e)}
+                            className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+                          >
+                            Download
+                          </button>
+
+                          <button
+                            onClick={() => openMaterialInViewer(mat)}
+                            className="px-3.5 py-2 rounded-xl bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold cursor-pointer"
+                          >
+                            View PDF
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  });
+                })()}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ─── In-App PDF Viewer Modal (Syllabus / PYQ / Important) ─── */}
+        {showPdfViewer && viewerMaterial && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 md:p-6 bg-black/75 backdrop-blur-sm animate-fade-in">
             <div
               className={`w-full max-w-5xl h-[90dvh] sm:h-[92vh] flex flex-col rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden border ${isDarkMode ? "bg-slate-900 border-slate-800 text-slate-100" : "bg-white border-slate-100 text-slate-800"
                 }`}
@@ -505,7 +741,7 @@ export default function Resources({
                         {subject.code || "PDF"}
                       </span>
                       <h3 className="text-sm sm:text-base font-bold truncate">
-                        {subject.name || "Official Syllabus"}
+                        {viewerMaterial.title || subject.name || "Document PDF"}
                       </h3>
                     </div>
                     <p className="text-[11px] text-slate-400 truncate mt-0.5">
@@ -516,26 +752,29 @@ export default function Resources({
 
                 {/* Action Buttons */}
                 <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                  {/* Bookmark Toggle */}
-                  <button
-                    onClick={handleToggleSyllabusBookmark}
-                    className={`p-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${syllabusIsBookmarked
-                      ? "bg-[#e0f2fe] text-[#0284c7] border-sky-300 dark:bg-sky-950 dark:text-sky-300 dark:border-sky-800"
-                      : "border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
-                      }`}
-                    title={syllabusIsBookmarked ? "Remove Bookmark" : "Bookmark Syllabus"}
-                  >
-                    <svg className="w-4 h-4" fill={syllabusIsBookmarked ? "currentColor" : "none"} viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
-                    </svg>
-                  </button>
+                  {viewerMaterial.resourceType === "syllabus" && (
+                    <button
+                      onClick={handleToggleSyllabusBookmark}
+                      className={`p-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${syllabusIsBookmarked
+                        ? "bg-[#e0f2fe] text-[#0284c7] border-sky-300 dark:bg-sky-950 dark:text-sky-300 dark:border-sky-800"
+                        : "border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        }`}
+                      title={syllabusIsBookmarked ? "Remove Bookmark" : "Bookmark Syllabus"}
+                    >
+                      <svg className="w-4 h-4" fill={syllabusIsBookmarked ? "currentColor" : "none"} viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+                      </svg>
+                    </button>
+                  )}
 
                   {/* Open in New Tab */}
                   <button
                     onClick={() => {
-                      window.open(defaultSyllabusUrl, "_blank", "noopener,noreferrer");
+                      if (activeViewerUrl) {
+                        window.open(activeViewerUrl, "_blank", "noopener,noreferrer");
+                      }
                     }}
-                    className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                     title="Open in new window"
                   >
                     <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -546,9 +785,15 @@ export default function Resources({
 
                   {/* Download PDF */}
                   <button
-                    onClick={handleDownloadSyllabusPdf}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-[#0284c7] hover:bg-[#0369a1] text-white transition-all shadow-xs cursor-pointer"
-                    title="Download Syllabus PDF"
+                    onClick={(e) =>
+                      handleDownloadMaterial(
+                        viewerMaterial,
+                        `${(subject?.code || "Document").replace("-", "")}.pdf`,
+                        e
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-[#0284c7] hover:bg-[#0369a1] text-white transition-all shadow-sm cursor-pointer"
+                    title="Download PDF"
                   >
                     <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -558,7 +803,10 @@ export default function Resources({
 
                   {/* Close Button */}
                   <button
-                    onClick={() => setShowPdfViewer(false)}
+                    onClick={() => {
+                      setShowPdfViewer(false);
+                      setViewerMaterial(null);
+                    }}
                     className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer ml-1"
                     title="Close PDF Viewer"
                   >
@@ -569,9 +817,8 @@ export default function Resources({
 
               {/* Modal Body / PDF Frame Container */}
               <div className="relative flex-1 w-full h-full bg-slate-100 dark:bg-slate-950 overflow-hidden">
-                {/* Loading State Effect */}
                 {pdfLoading && (
-                  <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-slate-50/90 dark:bg-slate-900/90 backdrop-blur-xs transition-opacity duration-300">
+                  <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-slate-50/90 dark:bg-slate-900/90 backdrop-blur-sm transition-opacity duration-300">
                     <div className="relative">
                       <div className="w-12 h-12 border-4 border-[#0284c7]/20 border-t-[#0284c7] rounded-full animate-spin" />
                       <div className="absolute inset-0 flex items-center justify-center">
@@ -580,26 +827,21 @@ export default function Resources({
                     </div>
                     <div className="text-center">
                       <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
-                        Loading Syllabus PDF...
+                        Loading Document PDF...
                       </p>
-                    </div>
-                    {/* Subtle skeleton bar animation */}
-                    <div className="w-48 h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden mt-1">
-                      <div className="w-full h-full bg-gradient-to-r from-transparent via-[#0284c7] to-transparent animate-pulse" />
                     </div>
                   </div>
                 )}
 
-                {/* The Actual PDF Display */}
-                <iframe
-                  src={`${defaultSyllabusUrl}#toolbar=1&navpanes=0`}
-                  title={`${subject.code || "Subject"} Syllabus PDF`}
-                  className={`w-full h-full border-0 transition-opacity duration-500 ${pdfLoading ? "opacity-0" : "opacity-100"
-                    }`}
-                  onLoad={() => {
-                    setTimeout(() => setPdfLoading(false), 500);
-                  }}
-                />
+                {activeViewerUrl && (
+                  <iframe
+                    src={`${activeViewerUrl}#toolbar=1&navpanes=0`}
+                    title={viewerMaterial.title || `${subject.code || "Subject"} PDF`}
+                    className={`w-full h-full border-0 transition-opacity duration-500 ${pdfLoading ? "opacity-0" : "opacity-100"}`}
+                    onLoad={() => setPdfLoading(false)}
+                    onError={() => setPdfLoading(false)}
+                  />
+                )}
               </div>
             </div>
           </div>

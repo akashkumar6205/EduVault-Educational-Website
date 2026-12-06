@@ -92,7 +92,7 @@ export default function AppHeader({
               className={`w-full pl-10 pr-8 py-2 rounded-full text-xs sm:text-sm transition-all focus:outline-none focus:ring-2 focus:ring-[#0284c7]/30 ${
                 isDarkMode
                   ? "bg-slate-800/80 border-slate-700 text-slate-200 placeholder-slate-400 focus:bg-slate-800"
-                  : "bg-white border border-slate-200 text-slate-700 placeholder-slate-400 shadow-xs focus:border-[#0284c7]/50"
+                  : "bg-white border border-slate-200 text-slate-700 placeholder-slate-400 shadow-sm focus:border-[#0284c7]/50"
               }`}
             />
             {searchQuery && (
@@ -119,7 +119,7 @@ export default function AppHeader({
               className={`w-full pl-10 pr-4 py-2 rounded-full text-xs sm:text-sm transition-all focus:outline-none focus:ring-2 focus:ring-[#0284c7]/30 ${
                 isDarkMode
                   ? "bg-slate-800/80 border-slate-700 text-slate-200 placeholder-slate-400 focus:bg-slate-800"
-                  : "bg-white border border-slate-200 text-slate-700 placeholder-slate-400 shadow-xs focus:border-[#0284c7]/50"
+                  : "bg-white border border-slate-200 text-slate-700 placeholder-slate-400 shadow-sm focus:border-[#0284c7]/50"
               }`}
             />
           </div>
@@ -251,10 +251,13 @@ export default function AppHeader({
 
               {logout && (
                 <button
-                  onClick={() => {
+                  onClick={async () => {
                     setShowProfileMenu(false);
-                    logout();
-                    if (onNavigateToHome) onNavigateToHome();
+                    try {
+                      await logout();
+                    } catch (_) {
+                      if (onNavigateToHome) onNavigateToHome();
+                    }
                   }}
                   className="w-full text-left px-4 py-2 text-xs flex items-center gap-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
                 >

@@ -2,14 +2,14 @@ import mongoose from "mongoose";
 import Feedback from "../models/Feedback.js";
 
 /**
- * Submit Feedback (for authenticated user)
+ * Submit Feedback (for authenticated user, strictly 1 review per user)
  */
 export const submitFeedback = async (req, res, next) => {
   try {
     const { rating, comments } = req.body;
     const userId = req.user?.uid;
-    const userName = req.user?.displayName || req.body.userName || "Student User";
-    const userEmail = req.user?.email || req.body.userEmail || "student@eduvault.io";
+    const userName = req.user?.displayName || "Student User";
+    const userEmail = req.user?.email || `${userId}@student.eduvault.io`;
 
     if (!userId) {
       return res.status(401).json({
@@ -55,6 +55,12 @@ export const submitFeedback = async (req, res, next) => {
       data: feedback,
     });
   } catch (error) {
+    if (error?.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "You have already submitted a review. Please edit or delete your existing review.",
+      });
+    }
     next(error);
   }
 };
@@ -76,6 +82,50 @@ export const getFeedbacks = async (req, res, next) => {
 
     return res.status(200).json({
       success: true,
+      data: feedbacks,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Get all user feedbacks with summary stats (Admin-only)
+ */
+export const getAdminFeedbacks = async (req, res, next) => {
+  try {
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 25));
+    const skip = (page - 1) * limit;
+
+    const [feedbacks, total, statsResult] = await Promise.all([
+      Feedback.find().sort({ createdAt: -1 }).skip(skip).limit(limit),
+      Feedback.countDocuments(),
+      Feedback.aggregate([
+        {
+          $group: {
+            _id: null,
+            avgRating: { $avg: "$rating" },
+            totalReviews: { $sum: 1 },
+          },
+        },
+      ]),
+    ]);
+
+    const avgRating =
+      statsResult[0]?.avgRating !== undefined
+        ? Number(statsResult[0].avgRating.toFixed(1))
+        : 0;
+
+    return res.status(200).json({
+      success: true,
+      total,
+      page,
+      pages: Math.ceil(total / limit) || 1,
+      stats: {
+        totalReviews: total,
+        avgRating,
+      },
       data: feedbacks,
     });
   } catch (error) {
