@@ -9,6 +9,7 @@ dotenv.config({ path: path.resolve(__dirname, "../.env") });
 import mongoose from "mongoose";
 import app from "./app.js";
 import { connectDB } from "./config/db.js";
+import { startKeepAlive } from "./utils/keepAlive.js";
 
 const PORT = process.env.PORT || 5000;
 
@@ -17,14 +18,17 @@ const startServer = async () => {
   await connectDB();
 
   // Start Express server only after DB is ready
+  let stopKeepAlive = () => {};
   const server = app.listen(PORT, () => {
     console.log(`[Server] EduVault Backend running at http://localhost:${PORT}`);
+    stopKeepAlive = startKeepAlive({ port: PORT });
   });
 
   let shuttingDown = false;
   const shutdown = async (signal) => {
     if (shuttingDown) return;
     shuttingDown = true;
+    stopKeepAlive();
     console.log(`[Server] Received ${signal}, shutting down gracefully...`);
 
     server.close(async () => {

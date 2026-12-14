@@ -24,6 +24,7 @@ export const checkHealth = (req, res) => {
     message: isConnected
       ? "Backend API is up and running"
       : "Backend API is degraded: database is not connected",
+    uptime: Math.floor(process.uptime()),
     timestamp: new Date().toISOString(),
     database: {
       status: getDbStateString(dbState),

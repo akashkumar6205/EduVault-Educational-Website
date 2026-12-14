@@ -17,6 +17,8 @@ notes/
 │   │   ├── routes/
 │   │   │   ├── health.routes.js      # Health check endpoint (/api/health)
 │   │   │   └── index.js              # Aggregated API router
+│   │   ├── utils/
+│   │   │   └── keepAlive.js          # 10-minute keep-alive ping scheduler
 │   │   ├── app.js                    # Express app configuration & middleware
 │   │   └── server.js                 # Server entry point
 │   ├── .env                          # Backend environment variables
@@ -101,11 +103,12 @@ Open two terminal windows in the project root:
 
 ## API Endpoints
 
-- **`GET /api/health`**: Returns JSON with backend uptime and MongoDB connection state:
+- **`GET /health` & `GET /api/health`**: Returns JSON with backend uptime and MongoDB connection state (exempt from API rate limiting):
   ```json
   {
     "success": true,
     "message": "Backend API is up and running",
+    "uptime": 120,
     "timestamp": "2026-10-16T...",
     "database": {
       "status": "connected",
@@ -114,3 +117,6 @@ Open two terminal windows in the project root:
     }
   }
   ```
+
+### Keep-Alive Self-Ping
+In production (`NODE_ENV=production`), the server automatically schedules a `GET` request every 10 minutes (`600000` ms) to `KEEP_ALIVE_URL` or Render's `RENDER_EXTERNAL_URL` (defaulting path to `/health`). Configure `KEEP_ALIVE_ENABLED`, `KEEP_ALIVE_URL`, or `KEEP_ALIVE_INTERVAL_MS` in `backend/.env` if needed.

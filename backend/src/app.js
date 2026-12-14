@@ -4,6 +4,7 @@ import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import morgan from "morgan";
 import apiRoutes from "./routes/index.js";
+import healthRoutes from "./routes/health.routes.js";
 
 const app = express();
 
@@ -61,6 +62,7 @@ const apiLimiter = rateLimit({
   max: 300,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) => req.path === "/health",
   message: {
     success: false,
     message: "Too many requests from this IP. Please try again later.",
@@ -68,6 +70,9 @@ const apiLimiter = rateLimit({
 });
 
 app.use("/api", apiLimiter);
+
+// Health Check Route (root alias)
+app.use("/health", healthRoutes);
 
 // API Routes
 app.use("/api", apiRoutes);
