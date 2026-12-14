@@ -16,6 +16,7 @@ import { rgpvUnitsMap } from "../utils/curriculumData";
 import AppHeader from "../components/AppHeader";
 import AppSidebar from "../components/AppSidebar";
 import GuestSignInModal from "../components/GuestSignInModal";
+import ViewerLoader, { useLoadingProgress } from "../components/ViewerLoader";
 
 const isSafeHttpUrl = (url) => typeof url === "string" && /^https?:\/\//i.test(url.trim());
 
@@ -62,7 +63,10 @@ export default function Unit({
   const [activeMaterial, setActiveMaterial] = useState(null);
   const [activePdfUrl, setActivePdfUrl] = useState("");
   const [showPdfViewer, setShowPdfViewer] = useState(false);
-  const [pdfLoading, setPdfLoading] = useState(true);
+  const [iframeLoaded, setIframeLoaded] = useState(false);
+  const [viewerSession, setViewerSession] = useState(0);
+  const [pendingUnitResolve, setPendingUnitResolve] = useState(false);
+  const [materialsProgress, setMaterialsProgress] = useState(0);
   const [bookmarkCount, setBookmarkCount] = useState(() => getBookmarkCount());
   const [toastMessage, setToastMessage] = useState("");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -78,12 +82,21 @@ export default function Unit({
   useEffect(() => {
     if (!subject?.code) return;
     setLoadingUnits(true);
-    getMaterials({
-      subjectCode: subject.code,
-      branch: branch?.code,
-      resourceType: "handwritten-notes",
-      limit: 100,
-    })
+    setMaterialsProgress(0);
+    getMaterials(
+      {
+        subjectCode: subject.code,
+        branch: branch?.code,
+        resourceType: "handwritten-notes",
+        limit: 100,
+      },
+      (progressEvent) => {
+        if (progressEvent?.total) {
+          const pct = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+          setMaterialsProgress(pct);
+        }
+      }
+    )
       .then((res) => {
         setUnitMaterials(Array.isArray(res?.data) ? res.data : []);
       })
@@ -111,14 +124,13 @@ export default function Unit({
     return unitMaterials.filter((m) => !m.unitNumber && !m.unitId);
   };
 
-  const selectMaterialInModal = (mat) => {
+  const selectMaterialInModal = (mat, bumpSession = true) => {
     const safeUrl = isSafeHttpUrl(mat?.file?.url) ? mat.file.url : "";
     setActiveMaterial(mat);
     setActivePdfUrl(safeUrl);
-    if (safeUrl) {
-      setPdfLoading(true);
-    } else {
-      setPdfLoading(false);
+    setIframeLoaded(!safeUrl);
+    if (bumpSession) {
+      setViewerSession((prev) => prev + 1);
     }
     if (mat?._id) {
       recordMaterialView(mat._id).catch(() => {});
@@ -131,20 +143,55 @@ export default function Unit({
       onSelectUnit(unit);
     }
 
+    setViewerSession((prev) => prev + 1);
+
+    if (loadingUnits) {
+      setPendingUnitResolve(true);
+      setActiveUnitOptions([]);
+      setActiveMaterial(null);
+      setActivePdfUrl("");
+      setIframeLoaded(false);
+      setShowPdfViewer(true);
+      return;
+    }
+
+    setPendingUnitResolve(false);
     const matches = getMaterialsForUnit(unit);
     setActiveUnitOptions(matches);
 
     if (matches.length === 0) {
       setActiveMaterial(null);
       setActivePdfUrl("");
-      setPdfLoading(false);
+      setIframeLoaded(true);
       setShowPdfViewer(true);
       return;
     }
 
-    selectMaterialInModal(matches[0]);
+    selectMaterialInModal(matches[0], false);
     setShowPdfViewer(true);
   };
+
+  useEffect(() => {
+    if (!pendingUnitResolve || loadingUnits || !showPdfViewer || !activeUnit) return;
+    setPendingUnitResolve(false);
+    const matches = getMaterialsForUnit(activeUnit);
+    setActiveUnitOptions(matches);
+    if (matches.length === 0) {
+      setActiveMaterial(null);
+      setActivePdfUrl("");
+      setIframeLoaded(true);
+      return;
+    }
+    selectMaterialInModal(matches[0], false);
+  }, [pendingUnitResolve, loadingUnits, showPdfViewer, activeUnit, unitMaterials]);
+
+  const isUnitViewerLoaded = !pendingUnitResolve && (!activePdfUrl || iframeLoaded);
+  const viewerLoader = useLoadingProgress({
+    active: showPdfViewer && (pendingUnitResolve || Boolean(activePdfUrl)),
+    isLoaded: isUnitViewerLoaded,
+    externalProgress: pendingUnitResolve ? materialsProgress : 0,
+    sessionKey: viewerSession,
+  });
 
   const handleOpenUnitPdf = (unit) => {
     if (!user) {
@@ -687,7 +734,11 @@ export default function Unit({
 
                   {/* Close Button */}
                   <button
-                    onClick={() => setShowPdfViewer(false)}
+                    onClick={() => {
+                      setShowPdfViewer(false);
+                      setPendingUnitResolve(false);
+                      setIframeLoaded(false);
+                    }}
                     className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer ml-1"
                     title="Close PDF Viewer"
                   >
@@ -717,7 +768,19 @@ export default function Unit({
 
             {/* Modal Body / PDF Frame Container */}
             <div className="relative flex-1 w-full h-full bg-slate-100 dark:bg-slate-950 overflow-hidden">
-              {!activePdfUrl ? (
+              {viewerLoader.showLoader && (
+                <ViewerLoader
+                  progress={viewerLoader.progress}
+                  title="Loading Handwritten Notes PDF..."
+                  subtitle={
+                    pendingUnitResolve
+                      ? `Fetching ${activeUnit?.number || "Unit"} notes from database...`
+                      : `Fetching ${activeUnit?.number || "Unit"} study notes...`
+                  }
+                />
+              )}
+
+              {!pendingUnitResolve && !activePdfUrl ? (
                 <div className="h-full flex flex-col items-center justify-center p-6 text-center">
                   <div className="w-12 h-12 rounded-2xl bg-slate-200/70 dark:bg-slate-800 flex items-center justify-center text-slate-400 mb-3">
                     <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -729,36 +792,16 @@ export default function Unit({
                     An admin has not uploaded handwritten notes for {subject?.code} — {activeUnit?.number} yet. Please check back soon.
                   </p>
                 </div>
-              ) : (
-                <>
-                  {pdfLoading && (
-                    <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-slate-50/90 dark:bg-slate-900/90 backdrop-blur-sm transition-opacity duration-300">
-                      <div className="relative">
-                        <div className="w-12 h-12 border-4 border-[#0284c7]/20 border-t-[#0284c7] rounded-full animate-spin" />
-                        <div className="absolute inset-0 flex items-center justify-center">
-                          <div className="w-2.5 h-2.5 bg-[#0284c7] rounded-full animate-ping" />
-                        </div>
-                      </div>
-                      <div className="text-center">
-                        <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
-                          Loading Handwritten Notes PDF...
-                        </p>
-                        <p className="text-xs text-slate-400 mt-1">
-                          Fetching {activeUnit?.number || "Unit"} study notes
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  <iframe
-                    src={`${activePdfUrl}#toolbar=1&navpanes=0`}
-                    title={`${activeUnit?.number || "Unit"} Notes`}
-                    className="w-full h-full border-0"
-                    onLoad={() => setPdfLoading(false)}
-                    onError={() => setPdfLoading(false)}
-                  />
-                </>
-              )}
+              ) : activePdfUrl ? (
+                <iframe
+                  key={`${viewerSession}-${activePdfUrl}`}
+                  src={`${activePdfUrl}#toolbar=1&navpanes=0`}
+                  title={`${activeUnit?.number || "Unit"} Notes`}
+                  className={`w-full h-full border-0 transition-opacity duration-300 ${viewerLoader.showLoader ? "opacity-0" : "opacity-100"}`}
+                  onLoad={() => setIframeLoaded(true)}
+                  onError={() => setIframeLoaded(true)}
+                />
+              ) : null}
             </div>
           </div>
         </div>

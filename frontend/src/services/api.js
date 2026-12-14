@@ -57,8 +57,11 @@ export const getSubjectByCode = async (code) => {
 };
 
 // Material APIs (Handwritten Notes, PYQ, Syllabus, Important Topics)
-export const getMaterials = async (params = {}) => {
-  const response = await api.get("/materials", { params });
+export const getMaterials = async (params = {}, onDownloadProgress = null) => {
+  const response = await api.get("/materials", {
+    params,
+    ...(typeof onDownloadProgress === "function" ? { onDownloadProgress } : {}),
+  });
   return response.data;
 };
 
