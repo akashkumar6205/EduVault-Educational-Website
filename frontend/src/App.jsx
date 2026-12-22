@@ -279,10 +279,37 @@ function MainApp() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 border-4 border-[#0284c7] border-t-transparent rounded-full animate-spin" />
-          <p className="text-xs text-slate-400">Loading EduVault...</p>
+      <div
+        className="min-h-screen w-full flex items-center justify-center px-4 select-none"
+        style={{
+          backgroundColor: "#ffffff",
+          fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+        }}
+        role="status"
+        aria-live="polite"
+        aria-label="Loading EduVault"
+      >
+        <div className="flex flex-col items-center gap-6">
+          <div className="flex items-center gap-1 text-5xl sm:text-6xl md:text-7xl tracking-tight leading-none">
+            <span className="font-black" style={{ color: "#0f172a" }}>
+              Edu
+            </span>
+            <span className="font-extrabold" style={{ color: "#0284c7" }}>
+              Vault
+            </span>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <div
+              className="w-5 h-5 rounded-full animate-spin"
+              style={{
+                border: "3px solid #e2e8f0",
+                borderTopColor: "#0284c7",
+              }}
+            />
+            <span className="text-sm font-semibold tracking-wide" style={{ color: "#64748b" }}>
+              Loading...
+            </span>
+          </div>
         </div>
       </div>
     );
