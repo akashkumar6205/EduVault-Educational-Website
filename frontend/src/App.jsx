@@ -64,43 +64,6 @@ const ROUTES = {
   ADMIN: "/admin",
 };
 
-const LEGACY_VIEW_TO_ROUTE = {
-  home: ROUTES.HOME,
-  dashboard: ROUTES.DASHBOARD,
-  courses: ROUTES.COURSES,
-  branch: ROUTES.BRANCH,
-  semester: ROUTES.SEMESTER,
-  subject: ROUTES.SUBJECT,
-  resources: ROUTES.RESOURCES,
-  unit: ROUTES.UNIT,
-  settings: ROUTES.SETTINGS,
-  feedback: ROUTES.FEEDBACK,
-  bookmark: ROUTES.BOOKMARK,
-};
-
-const VALID_APP_PATHS = new Set(
-  Object.values(ROUTES).filter((path) => path !== ROUTES.HOME)
-);
-
-const getSavedRoute = () => {
-  try {
-    const savedPath = localStorage.getItem(STORAGE_KEYS.PATH);
-    if (savedPath) {
-      const basePath = savedPath.split("?")[0];
-      if (VALID_APP_PATHS.has(basePath)) {
-        return savedPath;
-      }
-    }
-    const legacyView = localStorage.getItem(STORAGE_KEYS.VIEW);
-    if (legacyView && LEGACY_VIEW_TO_ROUTE[legacyView] && legacyView !== "home") {
-      return LEGACY_VIEW_TO_ROUTE[legacyView];
-    }
-  } catch {
-    // Ignore storage read errors
-  }
-  return ROUTES.DASHBOARD;
-};
-
 const getStoredItem = (key, fallback) => {
   try {
     const raw = localStorage.getItem(key);
@@ -210,16 +173,15 @@ function MainApp() {
     [location.state, navigate, navigateTo]
   );
 
-  // Sync current route path to localStorage for signed-in session restoration
+  // Clear any legacy saved deep-route keys so reopening the app starts cleanly on Dashboard
   useEffect(() => {
-    if (user && VALID_APP_PATHS.has(location.pathname)) {
-      try {
-        localStorage.setItem(STORAGE_KEYS.PATH, `${location.pathname}${location.search}`);
-      } catch {
-        // Ignore storage write errors
-      }
+    try {
+      localStorage.removeItem(STORAGE_KEYS.VIEW);
+      localStorage.removeItem(STORAGE_KEYS.PATH);
+    } catch {
+      // Ignore storage errors
     }
-  }, [location.pathname, location.search, user]);
+  }, []);
 
   // Reset scroll position on internal route changes
   useEffect(() => {
@@ -259,7 +221,7 @@ function MainApp() {
 
     if ((justFinishedInitialLoad || justSignedIn) && user) {
       if (location.pathname === ROUTES.HOME && !location.state?.allowHome) {
-        navigate(getSavedRoute(), { replace: true });
+        navigate(ROUTES.DASHBOARD, { replace: true });
       }
       return;
     }
