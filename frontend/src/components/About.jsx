@@ -193,35 +193,6 @@ function About() {
                     >
                         Bring your ambition. We&apos;ll bring the structure. Let&apos;s make this semester count.
                     </p>
-
-                    {/* Buttons */}
-                    <div className="mt-8 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-3 sm:gap-4">
-                        <a
-                            href="#signup"
-                            className="group inline-flex items-center justify-center gap-2 rounded-lg bg-[#d4a03d] px-6 py-3.5 text-sm sm:text-base font-semibold text-[#181510] shadow-lg shadow-amber-900/20 transition-all duration-300 hover:bg-[#e0aa42] hover:scale-[1.02] active:scale-[0.98]"
-                        >
-                            <span>Start Preparing Free</span>
-                            <svg
-                                xmlns="http://www.w3.org/2000/svg"
-                                className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                                viewBox="0 0 20 20"
-                                fill="currentColor"
-                            >
-                                <path
-                                    fillRule="evenodd"
-                                    d="M5.22 14.78a.75.75 0 001.06 0l7.22-7.22v5.69a.75.75 0 001.5 0v-7.5a.75.75 0 00-.75-.75h-7.5a.75.75 0 000 1.5h5.69l-7.22 7.22a.75.75 0 000 1.06z"
-                                    clipRule="evenodd"
-                                />
-                            </svg>
-                        </a>
-
-                        {/* <a
-                            href="#guest"
-                            className="inline-flex items-center rounded-lg border border-white/20 bg-black/40 px-6 py-3.5 text-sm sm:text-base font-medium text-slate-200 backdrop-blur-sm transition-all duration-300 hover:bg-white/10 hover:border-white/30 hover:scale-[1.02] active:scale-[0.98]"
-                        >
-                            Explore as Guest
-                        </a> */}
-                    </div>
                 </div>
             </section>
 
