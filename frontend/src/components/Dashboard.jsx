@@ -42,6 +42,9 @@ export default function Dashboard({
         <img
           src={rgpvLogo}
           alt="Rajiv Gandhi Proudyogiki Vishwavidyalaya (RGPV)"
+          width={64}
+          height={64}
+          decoding="async"
           className="w-16 h-16 object-contain"
         />
       ),

@@ -115,33 +115,10 @@ export default function Settings({
     setSaveError("");
     setSavedToast(false);
 
-    localStorage.setItem("eduvault_theme", themeMode);
-
-    // Apply theme immediately to document
-    document.documentElement.setAttribute("data-theme", themeMode);
-    const themeClasses = [
-      "dark",
-      "theme-cosmic-gold",
-      "theme-emerald-sage",
-      "theme-crimson-velvet",
-      "theme-ocean-cyan",
-    ];
-    themeClasses.forEach((cls) => document.documentElement.classList.remove(cls));
-
-    if (themeMode === "dark") {
-      document.documentElement.classList.add("dark");
-    } else if (themeMode === "cosmic-gold") {
-      document.documentElement.classList.add("theme-cosmic-gold");
-    } else if (themeMode === "emerald-sage") {
-      document.documentElement.classList.add("theme-emerald-sage");
-    } else if (themeMode === "crimson-velvet") {
-      document.documentElement.classList.add("theme-crimson-velvet");
-    } else if (themeMode === "ocean-cyan") {
-      document.documentElement.classList.add("theme-ocean-cyan");
-    }
-
     if (ctxSetTheme) {
       ctxSetTheme(themeMode);
+    } else {
+      localStorage.setItem("eduvault_theme", themeMode);
     }
     if (onSaveTheme) {
       onSaveTheme(themeMode);

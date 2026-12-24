@@ -71,6 +71,10 @@ function Home({ onNavigateToDashboard, onNavigateToAdmin }) {
           <img
             src={libraryBg}
             alt="Library background"
+            width={1600}
+            height={881}
+            decoding="async"
+            fetchPriority="high"
             className="h-full w-full object-cover object-center"
           />
           {/* Dark gradient overlay for text readability */}
@@ -516,7 +520,7 @@ function Home({ onNavigateToDashboard, onNavigateToAdmin }) {
 
       {/* ─── How It Works Section ─── */}
       <How_it_work />
-
+      
       {/* ─── About Section ─── */}
       <About />
     </div>

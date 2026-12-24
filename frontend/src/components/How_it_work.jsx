@@ -9,6 +9,7 @@ function How_it_work() {
       ([entry]) => {
         if (entry.isIntersecting) {
           setIsVisible(true);
+          observer.disconnect();
         }
       },
       { threshold: 0.1 }
@@ -81,15 +82,13 @@ function How_it_work() {
       </div>
 
       {/* ─── Notebook-style horizontal lines ─── */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden opacity-[0.12]">
-        {[...Array(30)].map((_, i) => (
-          <div
-            key={i}
-            className="w-full border-b border-slate-400"
-            style={{ height: "40px" }}
-          />
-        ))}
-      </div>
+      <div
+        className="pointer-events-none absolute inset-0 overflow-hidden opacity-[0.12]"
+        style={{
+          backgroundImage:
+            "repeating-linear-gradient(to bottom, transparent 0, transparent 39px, rgb(148 163 184) 39px, rgb(148 163 184) 40px)",
+        }}
+      />
 
       <div className="relative mx-auto max-w-4xl mt-12 md:mt-16">
 

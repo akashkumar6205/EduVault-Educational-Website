@@ -8,6 +8,30 @@ import {
 
 const BASE_STORAGE_KEY = "eduvault_bookmarks";
 let activeUserId = null;
+let cachedStorageKey = null;
+let cachedBookmarks = null;
+let cachedBookmarkIds = null;
+
+function setBookmarkCache(storageKey, list) {
+  cachedStorageKey = storageKey;
+  cachedBookmarks = list;
+  cachedBookmarkIds = new Set(list.map((item) => item.id));
+}
+
+function invalidateBookmarkCache() {
+  cachedStorageKey = null;
+  cachedBookmarks = null;
+  cachedBookmarkIds = null;
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if (!event.key || event.key.startsWith(BASE_STORAGE_KEY)) {
+      invalidateBookmarkCache();
+      window.dispatchEvent(new Event("eduvault_bookmarks_changed"));
+    }
+  });
+}
 
 // Known dummy sample bookmark IDs to prune if they exist in user's localStorage
 const SAMPLE_IDS = new Set([
@@ -53,6 +77,7 @@ export function setActiveBookmarkUser(uid) {
   const nextUid = uid || null;
   if (activeUserId === nextUid) return;
   activeUserId = nextUid;
+  invalidateBookmarkCache();
   if (!nextUid) {
     try {
       localStorage.removeItem(BASE_STORAGE_KEY);
@@ -115,10 +140,14 @@ export async function syncBookmarksForUser(uid) {
  */
 export function getBookmarks() {
   const storageKey = getStorageKey();
+  if (cachedStorageKey === storageKey && Array.isArray(cachedBookmarks)) {
+    return cachedBookmarks;
+  }
   try {
     const raw = localStorage.getItem(storageKey);
     if (!raw) {
       localStorage.setItem(storageKey, JSON.stringify([]));
+      setBookmarkCache(storageKey, []);
       return [];
     }
     const parsed = JSON.parse(raw);
@@ -127,15 +156,18 @@ export function getBookmarks() {
       if (cleaned.length !== parsed.length) {
         localStorage.setItem(storageKey, JSON.stringify(cleaned));
       }
+      setBookmarkCache(storageKey, cleaned);
       return cleaned;
     }
     localStorage.setItem(storageKey, JSON.stringify([]));
+    setBookmarkCache(storageKey, []);
     return [];
   } catch (err) {
     console.error("Error reading bookmarks from localStorage:", err);
     try {
       localStorage.setItem(storageKey, JSON.stringify([]));
     } catch (_) {}
+    setBookmarkCache(storageKey, []);
     return [];
   }
 }
@@ -148,6 +180,11 @@ export function saveBookmarks(list, uid = activeUserId) {
   try {
     const safeList = Array.isArray(list) ? list.map(normalizeBookmark).filter(Boolean) : [];
     localStorage.setItem(storageKey, JSON.stringify(safeList));
+    if (uid === activeUserId) {
+      setBookmarkCache(storageKey, safeList);
+    } else {
+      invalidateBookmarkCache();
+    }
     window.dispatchEvent(new Event("eduvault_bookmarks_changed"));
   } catch (err) {
     console.error("Error saving bookmarks to localStorage:", err);
@@ -168,12 +205,15 @@ export function clearAllBookmarks() {
 }
 
 /**
- * Check if a specific item is bookmarked by ID
+ * Check if a specific item is bookmarked by ID (O(1) via cached Set)
  */
 export function isBookmarked(id) {
   if (!id) return false;
-  const list = getBookmarks();
-  return Array.isArray(list) ? list.some((b) => b && b.id === id) : false;
+  const storageKey = getStorageKey();
+  if (cachedStorageKey !== storageKey || !cachedBookmarkIds) {
+    getBookmarks();
+  }
+  return cachedBookmarkIds ? cachedBookmarkIds.has(String(id)) : false;
 }
 
 /**

@@ -1,8 +1,8 @@
-import React from "react";
+import { memo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
-export default function MobileBottomNav({
+function MobileBottomNav({
   activeTab = "dashboard",
   bookmarkCount = 0,
   onNavigateToDashboard,
@@ -109,3 +109,5 @@ export default function MobileBottomNav({
     </nav>
   );
 }
+
+export default memo(MobileBottomNav);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getMaterialStreamUrl } from "../services/api";
 import {
   PDF_PART_SIZE_OPTIONS,
@@ -29,7 +29,7 @@ async function loadPdfJs() {
   return pdfjsLibPromise;
 }
 
-function PdfPageCanvas({
+const PdfPageCanvas = memo(function PdfPageCanvas({
   pdfDoc,
   pageNumber,
   totalPages,
@@ -188,7 +188,7 @@ function PdfPageCanvas({
       </span>
     </div>
   );
-}
+});
 
 export default function PaginatedPdfViewer({
   url,
@@ -218,24 +218,36 @@ export default function PaginatedPdfViewer({
     }
   }, []);
 
-  // Measure scroll viewport width so canvases fit mobile and desktop cleanly
+  // Measure scroll viewport width so canvases fit mobile and desktop cleanly (rAF-throttled)
   useEffect(() => {
     const node = scrollContainerRef.current;
     if (!node) return;
 
+    let rafId = null;
     const updateWidth = () => {
-      setContainerWidth(node.clientWidth || 360);
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        const nextWidth = node.clientWidth || 360;
+        setContainerWidth((prev) => (prev === nextWidth ? prev : nextWidth));
+      });
     };
-    updateWidth();
+    setContainerWidth(node.clientWidth || 360);
 
     if (typeof ResizeObserver === "undefined") {
       window.addEventListener("resize", updateWidth);
-      return () => window.removeEventListener("resize", updateWidth);
+      return () => {
+        if (rafId !== null) cancelAnimationFrame(rafId);
+        window.removeEventListener("resize", updateWidth);
+      };
     }
 
     const observer = new ResizeObserver(updateWidth);
     observer.observe(node);
-    return () => observer.disconnect();
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
   }, [useIframeFallback]);
 
   // Load PDF metadata using HTTP Range requests (disableAutoFetch: true)
@@ -462,7 +474,7 @@ export default function PaginatedPdfViewer({
         {pdfDoc &&
           activePart.pageNumbers.map((pageNum, idx) => (
             <PdfPageCanvas
-              key={`${pagesPerPart}-${activePart.part}-${pageNum}-${zoom}`}
+              key={`${pagesPerPart}-${activePart.part}-${pageNum}`}
               pdfDoc={pdfDoc}
               pageNumber={pageNum}
               totalPages={totalPages}

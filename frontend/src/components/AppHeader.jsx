@@ -1,8 +1,8 @@
-import React, { useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
-export default function AppHeader({
+function AppHeader({
   onNavigateToDashboard,
   onNavigateToHome,
   onNavigateToAdmin,
@@ -18,8 +18,27 @@ export default function AppHeader({
   badgeText,
 }) {
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const profileMenuRef = useRef(null);
   const { isAdmin } = useAuth();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!showProfileMenu) return;
+    const handleOutside = (e) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target)) {
+        setShowProfileMenu(false);
+      }
+    };
+    const handleEscape = (e) => {
+      if (e.key === "Escape") setShowProfileMenu(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [showProfileMenu]);
 
   const handleAdminClick = () => {
     setShowProfileMenu(false);
@@ -178,7 +197,7 @@ export default function AppHeader({
         )}
 
         {/* User profile avatar / dropdown */}
-        <div className="relative">
+        <div className="relative" ref={profileMenuRef}>
           <button
             onClick={() => setShowProfileMenu(!showProfileMenu)}
             className="flex items-center justify-center h-8 w-8 rounded-full overflow-hidden border border-slate-300 ring-2 ring-transparent hover:ring-[#0284c7]/40 transition-all cursor-pointer bg-slate-900 text-white"
@@ -279,3 +298,5 @@ export default function AppHeader({
     </header>
   );
 }
+
+export default memo(AppHeader);

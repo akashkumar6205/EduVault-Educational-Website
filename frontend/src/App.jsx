@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { lazy, Suspense, useState, useEffect, useRef, useCallback } from "react";
 import {
   Routes,
   Route,
@@ -7,21 +7,89 @@ import {
   useNavigate,
   useLocation,
 } from "react-router-dom";
-import Home from "./components/Home";
-import Dashboard from "./components/Dashboard";
-import Bookmark from "./components/Bookmark";
-import Settings from "./components/Settings";
-import Courses from "./pages/courses";
-import Branch from "./pages/Branch";
-import Semester from "./pages/Semester";
-import Subject from "./pages/Subject";
-import Resources from "./pages/Resources";
-import Unit from "./pages/Unit";
-import Feedback from "./pages/Feedback";
-import Admin from "./pages/Admin";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ThemeProvider, useTheme } from "./context/ThemeContext";
 import { RGPV_SUBJECTS_BY_SEMESTER } from "./utils/curriculumData";
+
+const Home = lazy(() => import("./components/Home"));
+const Dashboard = lazy(() => import("./components/Dashboard"));
+const Bookmark = lazy(() => import("./components/Bookmark"));
+const Settings = lazy(() => import("./components/Settings"));
+const Courses = lazy(() => import("./pages/courses"));
+const Branch = lazy(() => import("./pages/Branch"));
+const Semester = lazy(() => import("./pages/Semester"));
+const Subject = lazy(() => import("./pages/Subject"));
+const Resources = lazy(() => import("./pages/Resources"));
+const Unit = lazy(() => import("./pages/Unit"));
+const Feedback = lazy(() => import("./pages/Feedback"));
+const Admin = lazy(() => import("./pages/Admin"));
+
+const DEFAULT_UNIVERSITY = {
+  code: "RGPV",
+  name: "Rajiv Gandhi Proudyogiki Vishwavidyalaya",
+};
+
+const DEFAULT_COURSE = {
+  id: "btech",
+  code: "B.Tech",
+  name: "Bachelor of Technology",
+  duration: "4 Years · 8 Semesters",
+};
+
+const DEFAULT_BRANCH = {
+  id: "cse",
+  code: "CSE",
+  name: "Computer Science & Engineering",
+};
+
+const DEFAULT_SEMESTER = { id: 1, name: "Semester 1" };
+
+const DEFAULT_SUBJECT = {
+  id: "chem",
+  code: "BT-101",
+  name: "Engineering Chemistry",
+};
+
+function BrandSplashFallback({ isDarkMode = false }) {
+  return (
+    <div
+      className="min-h-screen w-full flex items-center justify-center px-4 select-none"
+      style={{
+        backgroundColor: isDarkMode ? "#020617" : "#ffffff",
+        fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+      }}
+      role="status"
+      aria-live="polite"
+      aria-label="Loading EduVault"
+    >
+      <div className="flex flex-col items-center gap-6">
+        <div className="flex items-center gap-1 text-5xl sm:text-6xl md:text-7xl tracking-tight leading-none">
+          <span className="font-black" style={{ color: isDarkMode ? "#f8fafc" : "#0f172a" }}>
+            Edu
+          </span>
+          <span className="font-extrabold" style={{ color: "#0284c7" }}>
+            Vault
+          </span>
+        </div>
+        <div className="flex items-center gap-2.5">
+          <div
+            className="w-5 h-5 rounded-full animate-spin"
+            style={{
+              border: isDarkMode ? "3px solid #1e293b" : "3px solid #e2e8f0",
+              borderTopColor: "#0284c7",
+            }}
+          />
+          <span
+            className="text-sm font-semibold tracking-wide"
+            style={{ color: isDarkMode ? "#94a3b8" : "#64748b" }}
+          >
+            Loading...
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 const resolveSubjectFromCode = (code, semId) => {
   if (!code) return null;
@@ -93,28 +161,16 @@ function MainApp() {
   const prevAuthRef = useRef({ loading: true, user: null });
 
   const [selectedUniversity, setSelectedUniversity] = useState(() =>
-    getStoredItem(STORAGE_KEYS.UNIVERSITY, {
-      code: "RGPV",
-      name: "Rajiv Gandhi Proudyogiki Vishwavidyalaya",
-    })
+    getStoredItem(STORAGE_KEYS.UNIVERSITY, DEFAULT_UNIVERSITY)
   );
   const [selectedCourse, setSelectedCourse] = useState(() =>
-    getStoredItem(STORAGE_KEYS.COURSE, {
-      id: "btech",
-      code: "B.Tech",
-      name: "Bachelor of Technology",
-      duration: "4 Years · 8 Semesters",
-    })
+    getStoredItem(STORAGE_KEYS.COURSE, DEFAULT_COURSE)
   );
   const [selectedBranch, setSelectedBranch] = useState(() =>
-    getStoredItem(STORAGE_KEYS.BRANCH, {
-      id: "cse",
-      code: "CSE",
-      name: "Computer Science & Engineering",
-    })
+    getStoredItem(STORAGE_KEYS.BRANCH, DEFAULT_BRANCH)
   );
   const [selectedSemester, setSelectedSemester] = useState(() =>
-    getStoredItem(STORAGE_KEYS.SEMESTER, { id: 1, name: "Semester 1" })
+    getStoredItem(STORAGE_KEYS.SEMESTER, DEFAULT_SEMESTER)
   );
   const [selectedSubject, setSelectedSubject] = useState(() =>
     getStoredItem(STORAGE_KEYS.SUBJECT, null)
@@ -239,439 +295,355 @@ function MainApp() {
     }
   }, [user, loading, location.pathname, location.state, navigate]);
 
+  const goHome = useCallback(
+    () => navigateTo(ROUTES.HOME, { state: { allowHome: true } }),
+    [navigateTo]
+  );
+  const goDashboard = useCallback(() => navigateTo(ROUTES.DASHBOARD), [navigateTo]);
+  const goBookmark = useCallback(() => navigateTo(ROUTES.BOOKMARK), [navigateTo]);
+  const goSettings = useCallback(() => navigateTo(ROUTES.SETTINGS), [navigateTo]);
+  const goFeedback = useCallback(() => navigateTo(ROUTES.FEEDBACK), [navigateTo]);
+  const goAdmin = useCallback(() => navigateTo(ROUTES.ADMIN), [navigateTo]);
+  const goCourses = useCallback(
+    (uni) => {
+      if (uni && typeof uni === "object" && "code" in uni) {
+        setSelectedUniversity(uni);
+      }
+      navigateTo(ROUTES.COURSES);
+    },
+    [navigateTo]
+  );
+  const goBranch = useCallback(
+    (course) => {
+      if (course && typeof course === "object" && "code" in course) {
+        setSelectedCourse(course);
+      }
+      navigateTo(ROUTES.BRANCH);
+    },
+    [navigateTo]
+  );
+  const goSemester = useCallback(
+    (branch) => {
+      if (branch && typeof branch === "object" && "code" in branch) {
+        setSelectedBranch(branch);
+      }
+      navigateTo(ROUTES.SEMESTER);
+    },
+    [navigateTo]
+  );
+  const goSubject = useCallback(
+    (sem) => {
+      const nextSem =
+        sem && typeof sem === "object" && "id" in sem
+          ? sem
+          : selectedSemester || DEFAULT_SEMESTER;
+      if (sem && typeof sem === "object" && "id" in sem) {
+        setSelectedSemester(sem);
+      }
+      navigateTo(`${ROUTES.SUBJECT}?sem=${nextSem.id}`);
+    },
+    [navigateTo, selectedSemester]
+  );
+  const goResources = useCallback(
+    (subject) => {
+      const targetSub =
+        subject && typeof subject === "object" && "code" in subject
+          ? subject
+          : selectedSubject;
+      const semId = selectedSemester?.id || 1;
+      if (subject && typeof subject === "object" && "code" in subject) {
+        setSelectedSubject(subject);
+      }
+      navigateTo(
+        targetSub?.code
+          ? `${ROUTES.RESOURCES}?sem=${semId}&subject=${encodeURIComponent(targetSub.code)}`
+          : ROUTES.RESOURCES
+      );
+    },
+    [navigateTo, selectedSemester?.id, selectedSubject]
+  );
+  const goUnit = useCallback(
+    (_resource, sub) => {
+      const targetSub = sub || selectedSubject;
+      const semId = selectedSemester?.id || 1;
+      if (sub) setSelectedSubject(sub);
+      navigateTo(
+        targetSub?.code
+          ? `${ROUTES.UNIT}?sem=${semId}&subject=${encodeURIComponent(targetSub.code)}`
+          : ROUTES.UNIT
+      );
+    },
+    [navigateTo, selectedSemester?.id, selectedSubject]
+  );
+  const goBackToDashboard = useCallback(() => goBackOr(ROUTES.DASHBOARD), [goBackOr]);
+  const goBackToCourses = useCallback(() => goBackOr(ROUTES.COURSES), [goBackOr]);
+  const goBackToBranch = useCallback(() => goBackOr(ROUTES.BRANCH), [goBackOr]);
+  const goBackToSemester = useCallback(() => goBackOr(ROUTES.SEMESTER), [goBackOr]);
+  const goBackToSubject = useCallback(() => goBackOr(ROUTES.SUBJECT), [goBackOr]);
+  const goBackToResources = useCallback(() => goBackOr(ROUTES.RESOURCES), [goBackOr]);
+
   if (loading) {
-    return (
-      <div
-        className="min-h-screen w-full flex items-center justify-center px-4 select-none"
-        style={{
-          backgroundColor: "#ffffff",
-          fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-        }}
-        role="status"
-        aria-live="polite"
-        aria-label="Loading EduVault"
-      >
-        <div className="flex flex-col items-center gap-6">
-          <div className="flex items-center gap-1 text-5xl sm:text-6xl md:text-7xl tracking-tight leading-none">
-            <span className="font-black" style={{ color: "#0f172a" }}>
-              Edu
-            </span>
-            <span className="font-extrabold" style={{ color: "#0284c7" }}>
-              Vault
-            </span>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <div
-              className="w-5 h-5 rounded-full animate-spin"
-              style={{
-                border: "3px solid #e2e8f0",
-                borderTopColor: "#0284c7",
-              }}
-            />
-            <span className="text-sm font-semibold tracking-wide" style={{ color: "#64748b" }}>
-              Loading...
-            </span>
-          </div>
-        </div>
-      </div>
-    );
+    return <BrandSplashFallback isDarkMode={isDarkMode} />;
   }
 
   return (
-    <Routes>
-      <Route
-        path={ROUTES.HOME}
-        element={
-          <Home
-            onNavigateToDashboard={() => navigateTo(ROUTES.DASHBOARD)}
-            onNavigateToAdmin={() => navigateTo(ROUTES.ADMIN)}
-          />
-        }
-      />
-
-      <Route path="/dashboard" element={<Outlet />}>
+    <Suspense fallback={<BrandSplashFallback isDarkMode={isDarkMode} />}>
+      <Routes>
         <Route
-          index
+          path={ROUTES.HOME}
           element={
-            <Dashboard
-              isDarkMode={isDarkMode}
-              onToggleTheme={toggleTheme}
-              theme={theme}
-              onNavigateToHome={() =>
-                navigateTo(ROUTES.HOME, { state: { allowHome: true } })
-              }
-              onNavigateToBookmark={() => navigateTo(ROUTES.BOOKMARK)}
-              onNavigateToSettings={() => navigateTo(ROUTES.SETTINGS)}
-              onNavigateToFeedback={() => navigateTo(ROUTES.FEEDBACK)}
-              onNavigateToCourses={(uni) => {
-                if (uni) setSelectedUniversity(uni);
-                navigateTo(ROUTES.COURSES);
-              }}
+            <Home
+              onNavigateToDashboard={goDashboard}
+              onNavigateToAdmin={goAdmin}
             />
           }
         />
 
-        <Route path="courses" element={<Outlet />}>
+        <Route path="/dashboard" element={<Outlet />}>
           <Route
             index
             element={
-              <Courses
-                university={selectedUniversity}
+              <Dashboard
                 isDarkMode={isDarkMode}
                 onToggleTheme={toggleTheme}
                 theme={theme}
-                onNavigateToDashboard={() => goBackOr(ROUTES.DASHBOARD)}
-                onNavigateToBookmark={() => navigateTo(ROUTES.BOOKMARK)}
-                onNavigateToHome={() =>
-                  navigateTo(ROUTES.HOME, { state: { allowHome: true } })
-                }
-                onNavigateToSettings={() => navigateTo(ROUTES.SETTINGS)}
-                onNavigateToFeedback={() => navigateTo(ROUTES.FEEDBACK)}
-                onNavigateToBranch={(course) => {
-                  if (course) setSelectedCourse(course);
-                  navigateTo(ROUTES.BRANCH);
-                }}
+                onNavigateToHome={goHome}
+                onNavigateToBookmark={goBookmark}
+                onNavigateToSettings={goSettings}
+                onNavigateToFeedback={goFeedback}
+                onNavigateToCourses={goCourses}
               />
             }
           />
 
-          <Route path="branch" element={<Outlet />}>
+          <Route path="courses" element={<Outlet />}>
             <Route
               index
               element={
-                <Branch
+                <Courses
                   university={selectedUniversity}
-                  course={
-                    selectedCourse || {
-                      id: "btech",
-                      code: "B.Tech",
-                      name: "Bachelor of Technology",
-                      duration: "4 Years · 8 Semesters",
-                    }
-                  }
                   isDarkMode={isDarkMode}
                   onToggleTheme={toggleTheme}
                   theme={theme}
-                  onNavigateToDashboard={() => navigateTo(ROUTES.DASHBOARD)}
-                  onNavigateToBookmark={() => navigateTo(ROUTES.BOOKMARK)}
-                  onNavigateToCourses={() => goBackOr(ROUTES.COURSES)}
-                  onNavigateToHome={() =>
-                    navigateTo(ROUTES.HOME, { state: { allowHome: true } })
-                  }
-                  onNavigateToSettings={() => navigateTo(ROUTES.SETTINGS)}
-                  onNavigateToFeedback={() => navigateTo(ROUTES.FEEDBACK)}
-                  onNavigateToSemester={(branch) => {
-                    if (branch) setSelectedBranch(branch);
-                    navigateTo(ROUTES.SEMESTER);
-                  }}
+                  onNavigateToDashboard={goBackToDashboard}
+                  onNavigateToBookmark={goBookmark}
+                  onNavigateToHome={goHome}
+                  onNavigateToSettings={goSettings}
+                  onNavigateToFeedback={goFeedback}
+                  onNavigateToBranch={goBranch}
                 />
               }
             />
 
-            <Route path="semester" element={<Outlet />}>
+            <Route path="branch" element={<Outlet />}>
               <Route
                 index
                 element={
-                  <Semester
+                  <Branch
                     university={selectedUniversity}
-                    course={
-                      selectedCourse || {
-                        id: "btech",
-                        code: "B.Tech",
-                        name: "Bachelor of Technology",
-                        duration: "4 Years · 8 Semesters",
-                      }
-                    }
-                    branch={
-                      selectedBranch || {
-                        id: "cse",
-                        code: "CSE",
-                        name: "Computer Science & Engineering",
-                      }
-                    }
+                    course={selectedCourse || DEFAULT_COURSE}
                     isDarkMode={isDarkMode}
                     onToggleTheme={toggleTheme}
                     theme={theme}
-                    onNavigateToDashboard={() => navigateTo(ROUTES.DASHBOARD)}
-                    onNavigateToBookmark={() => navigateTo(ROUTES.BOOKMARK)}
-                    onNavigateToCourses={() => navigateTo(ROUTES.COURSES)}
-                    onNavigateToBranch={() => goBackOr(ROUTES.BRANCH)}
-                    onNavigateToHome={() =>
-                      navigateTo(ROUTES.HOME, { state: { allowHome: true } })
-                    }
-                    onNavigateToSettings={() => navigateTo(ROUTES.SETTINGS)}
-                    onNavigateToFeedback={() => navigateTo(ROUTES.FEEDBACK)}
-                    onNavigateToSubject={(sem) => {
-                      const nextSem = sem || selectedSemester || { id: 1, name: "Semester 1" };
-                      if (sem) setSelectedSemester(sem);
-                      navigateTo(`${ROUTES.SUBJECT}?sem=${nextSem.id}`);
-                    }}
+                    onNavigateToDashboard={goDashboard}
+                    onNavigateToBookmark={goBookmark}
+                    onNavigateToCourses={goBackToCourses}
+                    onNavigateToHome={goHome}
+                    onNavigateToSettings={goSettings}
+                    onNavigateToFeedback={goFeedback}
+                    onNavigateToSemester={goSemester}
                   />
                 }
               />
 
-              <Route path="subject" element={<Outlet />}>
+              <Route path="semester" element={<Outlet />}>
                 <Route
                   index
                   element={
-                    <Subject
+                    <Semester
                       university={selectedUniversity}
-                      course={
-                        selectedCourse || {
-                          id: "btech",
-                          code: "B.Tech",
-                          name: "Bachelor of Technology",
-                          duration: "4 Years · 8 Semesters",
-                        }
-                      }
-                      branch={
-                        selectedBranch || {
-                          id: "cse",
-                          code: "CSE",
-                          name: "Computer Science & Engineering",
-                        }
-                      }
-                      semester={
-                        selectedSemester || { id: 1, name: "Semester 1" }
-                      }
+                      course={selectedCourse || DEFAULT_COURSE}
+                      branch={selectedBranch || DEFAULT_BRANCH}
                       isDarkMode={isDarkMode}
                       onToggleTheme={toggleTheme}
                       theme={theme}
-                      onNavigateToDashboard={() => navigateTo(ROUTES.DASHBOARD)}
-                      onNavigateToBookmark={() => navigateTo(ROUTES.BOOKMARK)}
-                      onNavigateToCourses={() => navigateTo(ROUTES.COURSES)}
-                      onNavigateToBranch={() => navigateTo(ROUTES.BRANCH)}
-                      onNavigateToSemester={() => goBackOr(ROUTES.SEMESTER)}
-                      onNavigateToHome={() =>
-                        navigateTo(ROUTES.HOME, { state: { allowHome: true } })
-                      }
-                      onNavigateToSettings={() => navigateTo(ROUTES.SETTINGS)}
-                      onNavigateToFeedback={() => navigateTo(ROUTES.FEEDBACK)}
-                      onNavigateToResources={(subject) => {
-                        const targetSub = subject || selectedSubject;
-                        const semId = selectedSemester?.id || 1;
-                        if (subject) setSelectedSubject(subject);
-                        navigateTo(
-                          targetSub?.code
-                            ? `${ROUTES.RESOURCES}?sem=${semId}&subject=${encodeURIComponent(targetSub.code)}`
-                            : ROUTES.RESOURCES
-                        );
-                      }}
-                      onNavigateToUnit={(subject) => {
-                        const targetSub = subject || selectedSubject;
-                        const semId = selectedSemester?.id || 1;
-                        if (subject) setSelectedSubject(subject);
-                        navigateTo(
-                          targetSub?.code
-                            ? `${ROUTES.RESOURCES}?sem=${semId}&subject=${encodeURIComponent(targetSub.code)}`
-                            : ROUTES.RESOURCES
-                        );
-                      }}
+                      onNavigateToDashboard={goDashboard}
+                      onNavigateToBookmark={goBookmark}
+                      onNavigateToCourses={goCourses}
+                      onNavigateToBranch={goBackToBranch}
+                      onNavigateToHome={goHome}
+                      onNavigateToSettings={goSettings}
+                      onNavigateToFeedback={goFeedback}
+                      onNavigateToSubject={goSubject}
                     />
                   }
                 />
 
-                <Route path="resources" element={<Outlet />}>
+                <Route path="subject" element={<Outlet />}>
                   <Route
                     index
                     element={
-                      <Resources
+                      <Subject
                         university={selectedUniversity}
-                        course={
-                          selectedCourse || {
-                            id: "btech",
-                            code: "B.Tech",
-                            name: "Bachelor of Technology",
-                            duration: "4 Years · 8 Semesters",
-                          }
-                        }
-                        branch={
-                          selectedBranch || {
-                            id: "cse",
-                            code: "CSE",
-                            name: "Computer Science & Engineering",
-                          }
-                        }
-                        semester={
-                          selectedSemester || { id: 1, name: "Semester 1" }
-                        }
-                        subject={
-                          selectedSubject || {
-                            id: "chem",
-                            code: "BT-101",
-                            name: "Engineering Chemistry",
-                          }
-                        }
+                        course={selectedCourse || DEFAULT_COURSE}
+                        branch={selectedBranch || DEFAULT_BRANCH}
+                        semester={selectedSemester || DEFAULT_SEMESTER}
                         isDarkMode={isDarkMode}
                         onToggleTheme={toggleTheme}
                         theme={theme}
-                        onNavigateToDashboard={() => navigateTo(ROUTES.DASHBOARD)}
-                        onNavigateToBookmark={() => navigateTo(ROUTES.BOOKMARK)}
-                        onNavigateToCourses={() => navigateTo(ROUTES.COURSES)}
-                        onNavigateToBranch={() => navigateTo(ROUTES.BRANCH)}
-                        onNavigateToSemester={() => navigateTo(ROUTES.SEMESTER)}
-                        onNavigateToSubject={() => goBackOr(ROUTES.SUBJECT)}
-                        onNavigateToHome={() =>
-                          navigateTo(ROUTES.HOME, { state: { allowHome: true } })
-                        }
-                        onNavigateToSettings={() => navigateTo(ROUTES.SETTINGS)}
-                        onNavigateToFeedback={() => navigateTo(ROUTES.FEEDBACK)}
-                        onNavigateToUnit={(resource, sub) => {
-                          const targetSub = sub || selectedSubject;
-                          const semId = selectedSemester?.id || 1;
-                          if (sub) setSelectedSubject(sub);
-                          navigateTo(
-                            targetSub?.code
-                              ? `${ROUTES.UNIT}?sem=${semId}&subject=${encodeURIComponent(targetSub.code)}`
-                              : ROUTES.UNIT
-                          );
-                        }}
+                        onNavigateToDashboard={goDashboard}
+                        onNavigateToBookmark={goBookmark}
+                        onNavigateToCourses={goCourses}
+                        onNavigateToBranch={goBranch}
+                        onNavigateToSemester={goBackToSemester}
+                        onNavigateToHome={goHome}
+                        onNavigateToSettings={goSettings}
+                        onNavigateToFeedback={goFeedback}
+                        onNavigateToResources={goResources}
+                        onNavigateToUnit={goResources}
                       />
                     }
                   />
 
-                  <Route
-                    path="unit"
-                    element={
-                      <Unit
-                        university={selectedUniversity}
-                        course={
-                          selectedCourse || {
-                            id: "btech",
-                            code: "B.Tech",
-                            name: "Bachelor of Technology",
-                            duration: "4 Years · 8 Semesters",
-                          }
-                        }
-                        branch={
-                          selectedBranch || {
-                            id: "cse",
-                            code: "CSE",
-                            name: "Computer Science & Engineering",
-                          }
-                        }
-                        semester={
-                          selectedSemester || { id: 1, name: "Semester 1" }
-                        }
-                        subject={
-                          selectedSubject || {
-                            id: "chem",
-                            code: "BT-101",
-                            name: "Engineering Chemistry",
-                          }
-                        }
-                        isDarkMode={isDarkMode}
-                        onToggleTheme={toggleTheme}
-                        theme={theme}
-                        onNavigateToDashboard={() => navigateTo(ROUTES.DASHBOARD)}
-                        onNavigateToBookmark={() => navigateTo(ROUTES.BOOKMARK)}
-                        onNavigateToCourses={() => navigateTo(ROUTES.COURSES)}
-                        onNavigateToBranch={() => navigateTo(ROUTES.BRANCH)}
-                        onNavigateToSemester={() => navigateTo(ROUTES.SEMESTER)}
-                        onNavigateToSubject={() => navigateTo(ROUTES.SUBJECT)}
-                        onNavigateToResources={() => goBackOr(ROUTES.RESOURCES)}
-                        onNavigateToHome={() =>
-                          navigateTo(ROUTES.HOME, { state: { allowHome: true } })
-                        }
-                        onNavigateToSettings={() => navigateTo(ROUTES.SETTINGS)}
-                        onNavigateToFeedback={() => navigateTo(ROUTES.FEEDBACK)}
-                      />
-                    }
-                  />
+                  <Route path="resources" element={<Outlet />}>
+                    <Route
+                      index
+                      element={
+                        <Resources
+                          university={selectedUniversity}
+                          course={selectedCourse || DEFAULT_COURSE}
+                          branch={selectedBranch || DEFAULT_BRANCH}
+                          semester={selectedSemester || DEFAULT_SEMESTER}
+                          subject={selectedSubject || DEFAULT_SUBJECT}
+                          isDarkMode={isDarkMode}
+                          onToggleTheme={toggleTheme}
+                          theme={theme}
+                          onNavigateToDashboard={goDashboard}
+                          onNavigateToBookmark={goBookmark}
+                          onNavigateToCourses={goCourses}
+                          onNavigateToBranch={goBranch}
+                          onNavigateToSemester={goSemester}
+                          onNavigateToSubject={goBackToSubject}
+                          onNavigateToHome={goHome}
+                          onNavigateToSettings={goSettings}
+                          onNavigateToFeedback={goFeedback}
+                          onNavigateToUnit={goUnit}
+                        />
+                      }
+                    />
+
+                    <Route
+                      path="unit"
+                      element={
+                        <Unit
+                          university={selectedUniversity}
+                          course={selectedCourse || DEFAULT_COURSE}
+                          branch={selectedBranch || DEFAULT_BRANCH}
+                          semester={selectedSemester || DEFAULT_SEMESTER}
+                          subject={selectedSubject || DEFAULT_SUBJECT}
+                          isDarkMode={isDarkMode}
+                          onToggleTheme={toggleTheme}
+                          theme={theme}
+                          onNavigateToDashboard={goDashboard}
+                          onNavigateToBookmark={goBookmark}
+                          onNavigateToCourses={goCourses}
+                          onNavigateToBranch={goBranch}
+                          onNavigateToSemester={goSemester}
+                          onNavigateToSubject={goSubject}
+                          onNavigateToResources={goBackToResources}
+                          onNavigateToHome={goHome}
+                          onNavigateToSettings={goSettings}
+                          onNavigateToFeedback={goFeedback}
+                        />
+                      }
+                    />
+                  </Route>
                 </Route>
               </Route>
             </Route>
           </Route>
         </Route>
-      </Route>
 
-      <Route
-        path={ROUTES.BOOKMARK}
-        element={
-          <Bookmark
-            isDarkMode={isDarkMode}
-            onToggleTheme={toggleTheme}
-            theme={theme}
-            onNavigateToDashboard={() => goBackOr(ROUTES.DASHBOARD)}
-            onNavigateToSettings={() => navigateTo(ROUTES.SETTINGS)}
-            onNavigateToFeedback={() => navigateTo(ROUTES.FEEDBACK)}
-            onNavigateToHome={() =>
-              navigateTo(ROUTES.HOME, { state: { allowHome: true } })
-            }
-            onNavigateToResources={() => navigateTo(ROUTES.RESOURCES)}
-            onNavigateToUnit={() => navigateTo(ROUTES.UNIT)}
-          />
-        }
-      />
+        <Route
+          path={ROUTES.BOOKMARK}
+          element={
+            <Bookmark
+              isDarkMode={isDarkMode}
+              onToggleTheme={toggleTheme}
+              theme={theme}
+              onNavigateToDashboard={goBackToDashboard}
+              onNavigateToSettings={goSettings}
+              onNavigateToFeedback={goFeedback}
+              onNavigateToHome={goHome}
+              onNavigateToResources={goResources}
+              onNavigateToUnit={goUnit}
+            />
+          }
+        />
 
-      <Route
-        path={ROUTES.SETTINGS}
-        element={
-          <Settings
-            currentTheme={theme}
-            isDarkMode={isDarkMode}
-            onToggleTheme={toggleTheme}
-            onSaveTheme={(newTheme) => setTheme(newTheme)}
-            onNavigateToDashboard={() => goBackOr(ROUTES.DASHBOARD)}
-            onNavigateToBookmark={() => navigateTo(ROUTES.BOOKMARK)}
-            onNavigateToHome={() =>
-              navigateTo(ROUTES.HOME, { state: { allowHome: true } })
-            }
-            onNavigateToFeedback={() => navigateTo(ROUTES.FEEDBACK)}
-          />
-        }
-      />
+        <Route
+          path={ROUTES.SETTINGS}
+          element={
+            <Settings
+              currentTheme={theme}
+              isDarkMode={isDarkMode}
+              onToggleTheme={toggleTheme}
+              onSaveTheme={setTheme}
+              onNavigateToDashboard={goBackToDashboard}
+              onNavigateToBookmark={goBookmark}
+              onNavigateToHome={goHome}
+              onNavigateToFeedback={goFeedback}
+            />
+          }
+        />
 
-      <Route
-        path={ROUTES.FEEDBACK}
-        element={
-          <Feedback
-            isDarkMode={isDarkMode}
-            onToggleTheme={toggleTheme}
-            theme={theme}
-            onNavigateToDashboard={() => goBackOr(ROUTES.DASHBOARD)}
-            onNavigateToBookmark={() => navigateTo(ROUTES.BOOKMARK)}
-            onNavigateToSettings={() => navigateTo(ROUTES.SETTINGS)}
-            onNavigateToHome={() =>
-              navigateTo(ROUTES.HOME, { state: { allowHome: true } })
-            }
-          />
-        }
-      />
+        <Route
+          path={ROUTES.FEEDBACK}
+          element={
+            <Feedback
+              isDarkMode={isDarkMode}
+              onToggleTheme={toggleTheme}
+              theme={theme}
+              onNavigateToDashboard={goBackToDashboard}
+              onNavigateToBookmark={goBookmark}
+              onNavigateToSettings={goSettings}
+              onNavigateToHome={goHome}
+            />
+          }
+        />
 
-      <Route
-        path={ROUTES.ADMIN}
-        element={
-          <Admin
-            isDarkMode={isDarkMode}
-            onToggleTheme={toggleTheme}
-            onNavigateToDashboard={() => navigateTo(ROUTES.DASHBOARD)}
-            onNavigateToBookmark={() => navigateTo(ROUTES.BOOKMARK)}
-            onNavigateToSettings={() => navigateTo(ROUTES.SETTINGS)}
-            onNavigateToFeedback={() => navigateTo(ROUTES.FEEDBACK)}
-            onNavigateToHome={() =>
-              navigateTo(ROUTES.HOME, { state: { allowHome: true } })
-            }
-          />
-        }
-      />
+        <Route
+          path={ROUTES.ADMIN}
+          element={
+            <Admin
+              isDarkMode={isDarkMode}
+              onToggleTheme={toggleTheme}
+              onNavigateToDashboard={goDashboard}
+              onNavigateToBookmark={goBookmark}
+              onNavigateToSettings={goSettings}
+              onNavigateToFeedback={goFeedback}
+              onNavigateToHome={goHome}
+            />
+          }
+        />
 
-      {/* Direct URL aliases for top-level access */}
-      <Route path="/courses" element={<Navigate to={ROUTES.COURSES} replace />} />
-      <Route path="/branch" element={<Navigate to={ROUTES.BRANCH} replace />} />
-      <Route path="/semester" element={<Navigate to={ROUTES.SEMESTER} replace />} />
-      <Route path="/subject" element={<Navigate to={ROUTES.SUBJECT} replace />} />
-      <Route path="/resources" element={<Navigate to={ROUTES.RESOURCES} replace />} />
-      <Route path="/unit" element={<Navigate to={ROUTES.UNIT} replace />} />
+        {/* Direct URL aliases for top-level access */}
+        <Route path="/courses" element={<Navigate to={ROUTES.COURSES} replace />} />
+        <Route path="/branch" element={<Navigate to={ROUTES.BRANCH} replace />} />
+        <Route path="/semester" element={<Navigate to={ROUTES.SEMESTER} replace />} />
+        <Route path="/subject" element={<Navigate to={ROUTES.SUBJECT} replace />} />
+        <Route path="/resources" element={<Navigate to={ROUTES.RESOURCES} replace />} />
+        <Route path="/unit" element={<Navigate to={ROUTES.UNIT} replace />} />
 
-      {/* Fallback */}
-      <Route
-        path="*"
-        element={
-          <Navigate to={user ? ROUTES.DASHBOARD : ROUTES.HOME} replace />
-        }
-      />
-    </Routes>
+        {/* Fallback */}
+        <Route
+          path="*"
+          element={
+            <Navigate to={user ? ROUTES.DASHBOARD : ROUTES.HOME} replace />
+          }
+        />
+      </Routes>
+    </Suspense>
   );
 }
 

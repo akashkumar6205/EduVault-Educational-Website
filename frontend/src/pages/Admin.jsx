@@ -143,6 +143,14 @@ export default function Admin({
   const [subjectFilter, setSubjectFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   // Modal & Action states
   const [showFormModal, setShowFormModal] = useState(false);
@@ -182,7 +190,7 @@ export default function Admin({
       if (activeType !== "all") params.resourceType = activeType;
       if (semesterFilter !== "all") params.semester = semesterFilter;
       if (subjectFilter !== "all") params.subjectCode = subjectFilter;
-      if (searchQuery.trim()) params.search = searchQuery.trim();
+      if (debouncedSearchQuery.trim()) params.search = debouncedSearchQuery.trim();
 
       const res = await getAdminMaterials(params);
       setMaterials(res?.data || []);
@@ -198,7 +206,7 @@ export default function Admin({
     } finally {
       setLoadingList(false);
     }
-  }, [user, isAdmin, page, activeType, semesterFilter, subjectFilter, statusFilter, searchQuery]);
+  }, [user, isAdmin, page, activeType, semesterFilter, subjectFilter, statusFilter, debouncedSearchQuery]);
 
   const fetchFeedbackList = useCallback(async () => {
     if (!user || !isAdmin) return;
@@ -220,7 +228,7 @@ export default function Admin({
 
   useEffect(() => {
     setPage(1);
-  }, [activeType, semesterFilter, subjectFilter, statusFilter, searchQuery]);
+  }, [activeType, semesterFilter, subjectFilter, statusFilter, debouncedSearchQuery]);
 
   useEffect(() => {
     if (isAdmin && !roleLoading) {

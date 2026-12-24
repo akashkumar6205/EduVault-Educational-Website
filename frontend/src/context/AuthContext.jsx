@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   signInWithPopup,
   signInWithRedirect,
@@ -145,7 +145,7 @@ export function AuthProvider({ children }) {
     };
   }, [user, dbUser, roleLoading, syncRoleFromBackend]);
 
-  const signInWithGoogle = async () => {
+  const signInWithGoogle = useCallback(async () => {
     setSigningIn(true);
     setError(null);
 
@@ -191,9 +191,9 @@ export function AuthProvider({ children }) {
       }
       throw err;
     }
-  };
+  }, [syncRoleFromBackend]);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     setError(null);
     try {
       await signOut(auth);
@@ -211,26 +211,46 @@ export function AuthProvider({ children }) {
       setError(err.message || "Failed to sign out.");
       throw err;
     }
-  };
+  }, []);
 
-  const clearError = () => setError(null);
+  const clearError = useCallback(() => setError(null), []);
+  const refreshUserProfile = useCallback(
+    () => syncRoleFromBackend(auth.currentUser, true),
+    [syncRoleFromBackend]
+  );
 
   const isAdmin = Boolean(dbUser?.isAdmin || dbUser?.role === "admin");
 
-  const value = {
-    user,
-    dbUser,
-    isAdmin,
-    loading,
-    roleLoading,
-    roleSyncError,
-    signingIn,
-    error,
-    signInWithGoogle,
-    logout,
-    clearError,
-    refreshUserProfile: () => syncRoleFromBackend(auth.currentUser, true),
-  };
+  const value = useMemo(
+    () => ({
+      user,
+      dbUser,
+      isAdmin,
+      loading,
+      roleLoading,
+      roleSyncError,
+      signingIn,
+      error,
+      signInWithGoogle,
+      logout,
+      clearError,
+      refreshUserProfile,
+    }),
+    [
+      user,
+      dbUser,
+      isAdmin,
+      loading,
+      roleLoading,
+      roleSyncError,
+      signingIn,
+      error,
+      signInWithGoogle,
+      logout,
+      clearError,
+      refreshUserProfile,
+    ]
+  );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

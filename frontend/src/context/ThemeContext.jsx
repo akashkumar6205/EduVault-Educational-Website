@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 const ThemeContext = createContext();
 
@@ -9,15 +9,18 @@ export function ThemeProvider({ children }) {
 
   const isDarkMode = theme === "dark";
 
-  const setTheme = (newTheme) => {
+  const setTheme = useCallback((newTheme) => {
     setThemeState(newTheme);
     localStorage.setItem("eduvault_theme", newTheme);
-  };
+  }, []);
 
-  const toggleTheme = () => {
-    const next = isDarkMode ? "light" : "dark";
-    setTheme(next);
-  };
+  const toggleTheme = useCallback(() => {
+    setThemeState((prev) => {
+      const next = prev === "dark" ? "light" : "dark";
+      localStorage.setItem("eduvault_theme", next);
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -43,8 +46,13 @@ export function ThemeProvider({ children }) {
     }
   }, [theme]);
 
+  const value = useMemo(
+    () => ({ theme, isDarkMode, setTheme, toggleTheme }),
+    [theme, isDarkMode, setTheme, toggleTheme]
+  );
+
   return (
-    <ThemeContext.Provider value={{ theme, isDarkMode, setTheme, toggleTheme }}>
+    <ThemeContext.Provider value={value}>
       {children}
     </ThemeContext.Provider>
   );

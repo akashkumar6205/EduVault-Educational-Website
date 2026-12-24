@@ -11,6 +11,7 @@ function About() {
             ([entry]) => {
                 if (entry.isIntersecting) {
                     setIsVisible(true);
+                    observer.disconnect();
                 }
             },
             { threshold: 0.1 }
@@ -158,6 +159,10 @@ function About() {
                     <img
                         src={libraryBg}
                         alt="Library background"
+                        width={1600}
+                        height={881}
+                        loading="lazy"
+                        decoding="async"
                         className="h-full w-full object-cover object-center brightness-90 contrast-[1.05]"
                     />
                     {/* Subtle dark tint to maintain contrast while keeping the library scenery clearly visible */}
