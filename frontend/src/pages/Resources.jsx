@@ -17,6 +17,7 @@ import AppHeader from "../components/AppHeader";
 import AppSidebar from "../components/AppSidebar";
 import GuestSignInModal from "../components/GuestSignInModal";
 import ViewerLoader, { useLoadingProgress } from "../components/ViewerLoader";
+import PaginatedPdfViewer from "../components/PaginatedPdfViewer";
 
 const isSafeHttpUrl = (url) => typeof url === "string" && /^https?:\/\//i.test(url.trim());
 
@@ -49,6 +50,7 @@ export default function Resources({
   const [showPdfViewer, setShowPdfViewer] = useState(false);
   const [viewerMaterial, setViewerMaterial] = useState(null);
   const [activeListCategory, setActiveListCategory] = useState(null);
+  const [listPage, setListPage] = useState(1);
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const [viewerSession, setViewerSession] = useState(0);
   const [pendingSyllabusViewer, setPendingSyllabusViewer] = useState(false);
@@ -334,6 +336,7 @@ export default function Resources({
       } else if (res.id === "syllabus") {
         handleOpenSyllabusPdf();
       } else if (res.id === "pyq" || res.id === "unit-wise-important") {
+        setListPage(1);
         setActiveListCategory(res.id);
         if (onSelectResource) onSelectResource(res);
       } else if (onSelectResource) {
@@ -692,85 +695,121 @@ export default function Resources({
                     );
                   }
 
-                  return list.map((mat) => {
-                    const bmId = `mat-${mat._id}`;
-                    const bookmarked = isBookmarked(bmId);
-                    return (
-                      <div
-                        key={mat._id}
-                        className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all ${
-                          isDarkMode
-                            ? "bg-slate-800/50 border-slate-700/70 hover:border-[#0284c7]/50"
-                            : "bg-slate-50/70 border-slate-200/80 hover:border-[#0284c7]/40"
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h4 className="text-sm font-bold truncate">{mat.title}</h4>
-                            {mat.year && (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-400">
-                                {mat.year}
-                              </span>
-                            )}
-                            {mat.unitNumber && (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-500">
-                                {mat.unitNumber}
-                              </span>
-                            )}
-                          </div>
-                          {mat.description && (
-                            <p className="text-xs text-slate-400 mt-1 line-clamp-2">{mat.description}</p>
-                          )}
-                          <p className="text-[11px] text-slate-400 mt-1.5">
-                            {mat.author || "EduVault"} • {mat.file?.pagesCount || 1} page
-                            {(mat.file?.pagesCount || 1) > 1 ? "s" : ""}
-                          </p>
-                        </div>
+                  const LIST_PAGE_SIZE = 10;
+                  const totalListPages = Math.max(1, Math.ceil(list.length / LIST_PAGE_SIZE));
+                  const safeListPage = Math.min(listPage, totalListPages);
+                  const pagedList = list.slice(
+                    (safeListPage - 1) * LIST_PAGE_SIZE,
+                    safeListPage * LIST_PAGE_SIZE
+                  );
 
-                        <div className="flex items-center gap-2 shrink-0">
-                          <button
-                            onClick={(e) =>
-                              handleToggleMaterialBookmark(mat, bookmarkType, categoryLabel, e)
-                            }
-                            className={`p-2 rounded-xl border text-xs cursor-pointer transition-colors ${
-                              bookmarked
-                                ? "bg-sky-500/15 border-sky-500/40 text-[#0284c7]"
-                                : "border-slate-300 dark:border-slate-600 text-slate-400 hover:text-[#0284c7]"
+                  return (
+                    <>
+                      {pagedList.map((mat) => {
+                        const bmId = `mat-${mat._id}`;
+                        const bookmarked = isBookmarked(bmId);
+                        return (
+                          <div
+                            key={mat._id}
+                            className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all ${
+                              isDarkMode
+                                ? "bg-slate-800/50 border-slate-700/70 hover:border-[#0284c7]/50"
+                                : "bg-slate-50/70 border-slate-200/80 hover:border-[#0284c7]/40"
                             }`}
-                            title={bookmarked ? "Remove bookmark" : "Bookmark"}
                           >
-                            <svg
-                              className="w-4 h-4"
-                              fill={bookmarked ? "currentColor" : "none"}
-                              viewBox="0 0 24 24"
-                              stroke="currentColor"
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth="2"
-                                d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"
-                              />
-                            </svg>
-                          </button>
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h4 className="text-sm font-bold truncate">{mat.title}</h4>
+                                {mat.year && (
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-400">
+                                    {mat.year}
+                                  </span>
+                                )}
+                                {mat.unitNumber && (
+                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-500">
+                                    {mat.unitNumber}
+                                  </span>
+                                )}
+                              </div>
+                              {mat.description && (
+                                <p className="text-xs text-slate-400 mt-1 line-clamp-2">{mat.description}</p>
+                              )}
+                              <p className="text-[11px] text-slate-400 mt-1.5">
+                                {mat.author || "EduVault"} • {mat.file?.pagesCount || 1} page
+                                {(mat.file?.pagesCount || 1) > 1 ? "s" : ""}
+                              </p>
+                            </div>
 
-                          <button
-                            onClick={(e) => handleDownloadMaterial(mat, `${mat.title || subject.code}.pdf`, e)}
-                            className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
-                          >
-                            Download
-                          </button>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                onClick={(e) =>
+                                  handleToggleMaterialBookmark(mat, bookmarkType, categoryLabel, e)
+                                }
+                                className={`p-2 rounded-xl border text-xs cursor-pointer transition-colors ${
+                                  bookmarked
+                                    ? "bg-sky-500/15 border-sky-500/40 text-[#0284c7]"
+                                    : "border-slate-300 dark:border-slate-600 text-slate-400 hover:text-[#0284c7]"
+                                }`}
+                                title={bookmarked ? "Remove bookmark" : "Bookmark"}
+                              >
+                                <svg
+                                  className="w-4 h-4"
+                                  fill={bookmarked ? "currentColor" : "none"}
+                                  viewBox="0 0 24 24"
+                                  stroke="currentColor"
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth="2"
+                                    d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"
+                                  />
+                                </svg>
+                              </button>
 
+                              <button
+                                onClick={(e) => handleDownloadMaterial(mat, `${mat.title || subject.code}.pdf`, e)}
+                                className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+                              >
+                                Download
+                              </button>
+
+                              <button
+                                onClick={() => openMaterialInViewer(mat)}
+                                className="px-3.5 py-2 rounded-xl bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold cursor-pointer"
+                              >
+                                View PDF
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+
+                      {totalListPages > 1 && (
+                        <div className="pt-3 flex items-center justify-between border-t border-slate-200/70 dark:border-slate-800">
                           <button
-                            onClick={() => openMaterialInViewer(mat)}
-                            className="px-3.5 py-2 rounded-xl bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-bold cursor-pointer"
+                            type="button"
+                            onClick={() => setListPage((p) => Math.max(1, p - 1))}
+                            disabled={safeListPage <= 1}
+                            className="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 disabled:opacity-40 cursor-pointer"
                           >
-                            View PDF
+                            ← Prev
+                          </button>
+                          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+                            Page {safeListPage} of {totalListPages} ({list.length} items)
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setListPage((p) => Math.min(totalListPages, p + 1))}
+                            disabled={safeListPage >= totalListPages}
+                            className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#0284c7] text-white disabled:opacity-40 cursor-pointer"
+                          >
+                            Next →
                           </button>
                         </div>
-                      </div>
-                    );
-                  });
+                      )}
+                    </>
+                  );
                 })()}
               </div>
             </div>
@@ -915,14 +954,21 @@ export default function Resources({
                 )}
 
                 {activeViewerUrl && (
-                  <iframe
-                    key={`${viewerSession}-${activeViewerUrl}`}
-                    src={`${activeViewerUrl}#toolbar=1&navpanes=0`}
-                    title={viewerMaterial?.title || `${subject.code || "Subject"} PDF`}
-                    className={`w-full h-full border-0 transition-opacity duration-300 ${viewerLoader.showLoader ? "opacity-0" : "opacity-100"}`}
-                    onLoad={() => setIframeLoaded(true)}
-                    onError={() => setIframeLoaded(true)}
-                  />
+                  <div
+                    className={`w-full h-full transition-opacity duration-300 ${
+                      viewerLoader.showLoader ? "opacity-0" : "opacity-100"
+                    }`}
+                  >
+                    <PaginatedPdfViewer
+                      key={`${viewerSession}-${activeViewerUrl}`}
+                      url={activeViewerUrl}
+                      materialId={viewerMaterial?._id}
+                      title={viewerMaterial?.title || `${subject.code || "Subject"} PDF`}
+                      isDarkMode={isDarkMode}
+                      defaultPagesPerPart={10}
+                      onLoadComplete={() => setIframeLoaded(true)}
+                    />
+                  </div>
                 )}
               </div>
             </div>

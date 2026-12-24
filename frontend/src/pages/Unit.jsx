@@ -17,6 +17,7 @@ import AppHeader from "../components/AppHeader";
 import AppSidebar from "../components/AppSidebar";
 import GuestSignInModal from "../components/GuestSignInModal";
 import ViewerLoader, { useLoadingProgress } from "../components/ViewerLoader";
+import PaginatedPdfViewer from "../components/PaginatedPdfViewer";
 
 const isSafeHttpUrl = (url) => typeof url === "string" && /^https?:\/\//i.test(url.trim());
 
@@ -793,14 +794,21 @@ export default function Unit({
                   </p>
                 </div>
               ) : activePdfUrl ? (
-                <iframe
-                  key={`${viewerSession}-${activePdfUrl}`}
-                  src={`${activePdfUrl}#toolbar=1&navpanes=0`}
-                  title={`${activeUnit?.number || "Unit"} Notes`}
-                  className={`w-full h-full border-0 transition-opacity duration-300 ${viewerLoader.showLoader ? "opacity-0" : "opacity-100"}`}
-                  onLoad={() => setIframeLoaded(true)}
-                  onError={() => setIframeLoaded(true)}
-                />
+                <div
+                  className={`w-full h-full transition-opacity duration-300 ${
+                    viewerLoader.showLoader ? "opacity-0" : "opacity-100"
+                  }`}
+                >
+                  <PaginatedPdfViewer
+                    key={`${viewerSession}-${activePdfUrl}`}
+                    url={activePdfUrl}
+                    materialId={activeMaterial?._id}
+                    title={`${activeUnit?.number || "Unit"} Notes`}
+                    isDarkMode={isDarkMode}
+                    defaultPagesPerPart={10}
+                    onLoadComplete={() => setIframeLoaded(true)}
+                  />
+                </div>
               ) : null}
             </div>
           </div>

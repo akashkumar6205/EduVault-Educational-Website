@@ -3,6 +3,7 @@ import {
   getMaterials,
   getAdminMaterials,
   getMaterialById,
+  streamMaterialPdf,
   uploadMaterial,
   updateMaterial,
   incrementView,
@@ -23,6 +24,7 @@ router.delete("/:id", requireAuth, requireAdmin, deleteMaterial);
 
 // Public routes
 router.get("/", getMaterials);
+router.get("/:id/stream", streamMaterialPdf);
 router.get("/:id", getMaterialById);
 router.post("/:id/view", incrementView);
 router.post("/:id/download", incrementDownload);

@@ -3,6 +3,9 @@ import { auth } from "../config/firebase";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api";
 
+export const getMaterialStreamUrl = (materialId) =>
+  materialId ? `${API_BASE_URL}/materials/${encodeURIComponent(materialId)}/stream` : "";
+
 const api = axios.create({
   baseURL: API_BASE_URL,
   timeout: 45000,

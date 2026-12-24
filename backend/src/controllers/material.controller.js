@@ -1,5 +1,6 @@
 import fs from "fs";
 import crypto from "crypto";
+import { Readable } from "stream";
 import mongoose from "mongoose";
 import Material from "../models/Material.js";
 import { getImageKitInstance } from "../config/imagekit.js";
@@ -275,6 +276,98 @@ export const getAdminMaterials = async (req, res, next) => {
       data: materials,
     });
   } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Stream Material PDF with HTTP Range (206 Partial Content) support.
+ * Allows chunked PDF.js loading without CORS failures on external hosts.
+ */
+export const streamMaterialPdf = async (req, res, next) => {
+  const controller = new AbortController();
+  req.on("close", () => {
+    if (!res.writableEnded) {
+      controller.abort();
+    }
+  });
+
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid material ID",
+      });
+    }
+
+    const material = await Material.findOne({
+      _id: req.params.id,
+      isPublished: true,
+    }).select("file title");
+
+    if (!material || !material.file?.url) {
+      return res.status(404).json({
+        success: false,
+        message: "Resource material PDF not found",
+      });
+    }
+
+    const targetUrl = validateHttpUrl(material.file.url);
+    const upstreamHeaders = {};
+    if (typeof req.headers.range === "string" && req.headers.range.trim()) {
+      upstreamHeaders.Range = req.headers.range.trim();
+    }
+
+    const upstreamRes = await fetch(targetUrl, {
+      method: req.method === "HEAD" ? "HEAD" : "GET",
+      headers: upstreamHeaders,
+      redirect: "follow",
+      signal: controller.signal,
+    });
+
+    if (!upstreamRes.ok && upstreamRes.status !== 206) {
+      return res.status(upstreamRes.status >= 400 && upstreamRes.status < 600 ? upstreamRes.status : 502).json({
+        success: false,
+        message: `Failed to fetch upstream PDF (status ${upstreamRes.status})`,
+      });
+    }
+
+    const passthroughHeaders = ["content-type", "content-length", "content-range", "accept-ranges", "etag", "last-modified"];
+    for (const headerName of passthroughHeaders) {
+      const value = upstreamRes.headers.get(headerName);
+      if (value) {
+        res.setHeader(headerName, value);
+      }
+    }
+
+    if (!upstreamRes.headers.get("content-type")) {
+      res.setHeader("Content-Type", "application/pdf");
+    }
+    if (!upstreamRes.headers.get("accept-ranges")) {
+      res.setHeader("Accept-Ranges", "bytes");
+    }
+    res.setHeader("Cache-Control", "public, max-age=3600");
+
+    res.status(upstreamRes.status);
+
+    if (req.method === "HEAD" || !upstreamRes.body) {
+      return res.end();
+    }
+
+    const nodeStream = Readable.fromWeb(upstreamRes.body);
+    nodeStream.on("error", (streamErr) => {
+      if (streamErr?.name !== "AbortError") {
+        console.warn("[Stream Warning]", streamErr.message);
+      }
+      if (!res.headersSent) {
+        res.status(502).end();
+      } else {
+        res.destroy();
+      }
+    });
+    return nodeStream.pipe(res);
+  } catch (error) {
+    if (error?.name === "AbortError") return;
     next(error);
   }
 };

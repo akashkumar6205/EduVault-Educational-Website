@@ -49,6 +49,7 @@ app.use(
       return callback(corsErr);
     },
     credentials: true,
+    exposedHeaders: ["Accept-Ranges", "Content-Range", "Content-Length", "Content-Type"],
   })
 );
 
