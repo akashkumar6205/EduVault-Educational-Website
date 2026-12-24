@@ -396,7 +396,7 @@ export default function PaginatedPdfViewer({
               }`}
               title="Pages loaded per part"
             >
-              {PDF_PART_SIZE_OPTIONS.map((opt) => (
+              {/* {PDF_PART_SIZE_OPTIONS.map((opt) => (
                 <button
                   key={opt}
                   type="button"
@@ -409,7 +409,7 @@ export default function PaginatedPdfViewer({
                 >
                   {opt} / part
                 </button>
-              ))}
+              ))} */}
             </div>
 
             <div
