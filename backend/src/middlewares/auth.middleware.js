@@ -4,6 +4,16 @@ import {
 } from "../config/firebaseAdmin.js";
 import { isAdminEmail } from "../utils/adminAccess.js";
 
+export const SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60; // 7 days
+
+export function isDecodedTokenSessionExpired(decoded, nowSeconds = Math.floor(Date.now() / 1000)) {
+  const authTime = Number(decoded?.auth_time);
+  if (!Number.isFinite(authTime) || authTime <= 0) {
+    return false;
+  }
+  return nowSeconds - authTime >= SESSION_MAX_AGE_SECONDS;
+}
+
 function extractBearerToken(authHeader) {
   if (typeof authHeader !== "string") return null;
   const match = authHeader.match(/^Bearer\s+(.+)$/i);
@@ -78,6 +88,14 @@ export const requireAuth = async (req, res, next) => {
     }
 
     const decoded = await verifyFirebaseIdToken(token);
+    if (isDecodedTokenSessionExpired(decoded)) {
+      return res.status(401).json({
+        success: false,
+        code: "SESSION_EXPIRED",
+        message: "Session expired after 7 days. Please sign in again with Google.",
+      });
+    }
+
     const mappedUser = mapDecodedTokenToUser(decoded);
     if (!mappedUser.uid) {
       return res.status(401).json({
@@ -108,9 +126,11 @@ export const optionalAuth = async (req, res, next) => {
     if (token) {
       if (isFirebaseAdminConfigured()) {
         const decoded = await verifyFirebaseIdToken(token);
-        const mappedUser = mapDecodedTokenToUser(decoded);
-        if (mappedUser.uid) {
-          req.user = mappedUser;
+        if (!isDecodedTokenSessionExpired(decoded)) {
+          const mappedUser = mapDecodedTokenToUser(decoded);
+          if (mappedUser.uid) {
+            req.user = mappedUser;
+          }
         }
       }
       return next();

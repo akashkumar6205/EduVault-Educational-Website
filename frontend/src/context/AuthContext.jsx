@@ -9,6 +9,15 @@ import {
 import { auth, googleProvider } from "../config/firebase";
 import { syncUserProfile } from "../services/api";
 import { setActiveBookmarkUser, syncBookmarksForUser } from "../utils/bookmarkStorage";
+import {
+  SESSION_EXPIRED_EVENT,
+  SESSION_EXPIRED_MESSAGE,
+  clearSessionStart,
+  getSessionRemainingMs,
+  getSessionStartMs,
+  isSessionExpired,
+  recordSessionStart,
+} from "../utils/sessionPolicy";
 
 const AuthContext = createContext(null);
 
@@ -21,6 +30,39 @@ export function AuthProvider({ children }) {
   const [signingIn, setSigningIn] = useState(false);
   const [error, setError] = useState(null);
   const syncInFlightRef = useRef({ uid: null, promise: null });
+  const expiryLogoutInFlightRef = useRef(false);
+
+  const clearClientSessionState = useCallback(() => {
+    setUser(null);
+    setDbUser(null);
+    setRoleSyncError(null);
+    setActiveBookmarkUser(null);
+    clearSessionStart();
+    try {
+      localStorage.removeItem("eduvault_current_path");
+      localStorage.removeItem("eduvault_current_view");
+      sessionStorage.removeItem("eduvault_pending_guest_action");
+    } catch (_) {}
+  }, []);
+
+  const performAutoLogout = useCallback(
+    async (message = SESSION_EXPIRED_MESSAGE) => {
+      if (expiryLogoutInFlightRef.current) return;
+      expiryLogoutInFlightRef.current = true;
+      try {
+        await signOut(auth);
+      } catch (err) {
+        console.warn("[AuthContext] Auto-logout signOut warning:", err?.message || err);
+      } finally {
+        clearClientSessionState();
+        setError(message);
+        setLoading(false);
+        setRoleLoading(false);
+        expiryLogoutInFlightRef.current = false;
+      }
+    },
+    [clearClientSessionState]
+  );
 
   const syncRoleFromBackend = useCallback(async (firebaseUser, forceRefresh = false) => {
     if (!firebaseUser) {
@@ -91,6 +133,7 @@ export function AuthProvider({ children }) {
     getRedirectResult(auth)
       .then((result) => {
         if (result?.user) {
+          recordSessionStart(result.user.uid, Date.now());
           setUser(result.user);
         }
       })
@@ -111,6 +154,18 @@ export function AuthProvider({ children }) {
     const unsubscribe = onAuthStateChanged(
       auth,
       async (currentUser) => {
+        if (currentUser && isSessionExpired(currentUser)) {
+          await performAutoLogout();
+          return;
+        }
+        if (currentUser) {
+          const startMs = getSessionStartMs(currentUser);
+          if (startMs) {
+            recordSessionStart(currentUser.uid, startMs);
+          }
+        } else {
+          clearSessionStart();
+        }
         setUser(currentUser);
         setLoading(false);
         await syncRoleFromBackend(currentUser);
@@ -125,7 +180,49 @@ export function AuthProvider({ children }) {
     );
 
     return () => unsubscribe();
-  }, [syncRoleFromBackend]);
+  }, [syncRoleFromBackend, performAutoLogout]);
+
+  // Enforce fixed 7-day auto-logout while session is active, on tab wake-up, and on 401 expiry events
+  useEffect(() => {
+    if (!user) return;
+
+    const checkSessionValidity = () => {
+      if (isSessionExpired(user)) {
+        performAutoLogout();
+        return true;
+      }
+      return false;
+    };
+
+    if (checkSessionValidity()) return;
+
+    const remainingMs = getSessionRemainingMs(user);
+    // Clamp timer delay safely inside 32-bit signed int max (~24.8 days)
+    const timeoutDelay = Math.max(0, Math.min(remainingMs, 2147483647));
+    const timer = setTimeout(() => {
+      checkSessionValidity();
+    }, timeoutDelay);
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === "hidden") return;
+      checkSessionValidity();
+    };
+
+    const handleBackendSessionExpired = () => {
+      performAutoLogout();
+    };
+
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+    window.addEventListener(SESSION_EXPIRED_EVENT, handleBackendSessionExpired);
+
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+      window.removeEventListener(SESSION_EXPIRED_EVENT, handleBackendSessionExpired);
+    };
+  }, [user, performAutoLogout]);
 
   // Retry backend role sync automatically when connection/tab recovers after a failed sync
   useEffect(() => {
@@ -151,6 +248,7 @@ export function AuthProvider({ children }) {
 
     try {
       const result = await signInWithPopup(auth, googleProvider);
+      recordSessionStart(result.user.uid, Date.now());
       setUser(result.user);
       setSigningIn(false);
       await syncRoleFromBackend(result.user);
@@ -197,21 +295,13 @@ export function AuthProvider({ children }) {
     setError(null);
     try {
       await signOut(auth);
-      setUser(null);
-      setDbUser(null);
-      setRoleSyncError(null);
-      setActiveBookmarkUser(null);
-      try {
-        localStorage.removeItem("eduvault_current_path");
-        localStorage.removeItem("eduvault_current_view");
-        sessionStorage.removeItem("eduvault_pending_guest_action");
-      } catch (_) {}
+      clearClientSessionState();
     } catch (err) {
       console.error("Sign-out error:", err);
       setError(err.message || "Failed to sign out.");
       throw err;
     }
-  }, []);
+  }, [clearClientSessionState]);
 
   const clearError = useCallback(() => setError(null), []);
   const refreshUserProfile = useCallback(

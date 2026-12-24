@@ -1,5 +1,6 @@
 import axios from "axios";
 import { auth } from "../config/firebase";
+import { SESSION_EXPIRED_EVENT } from "../utils/sessionPolicy";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api";
 
@@ -31,6 +32,20 @@ api.interceptors.request.use(
     return config;
   },
   (error) => Promise.reject(error)
+);
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (
+      error?.response?.status === 401 &&
+      error?.response?.data?.code === "SESSION_EXPIRED" &&
+      typeof window !== "undefined"
+    ) {
+      window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
+    }
+    return Promise.reject(error);
+  }
 );
 
 // Curriculum APIs
