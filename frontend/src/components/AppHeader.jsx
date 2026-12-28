@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import GlobalSearchBar from "./GlobalSearchBar";
 
 function AppHeader({
   onNavigateToDashboard,
@@ -10,7 +11,8 @@ function AppHeader({
   onToggleMobileMenu,
   searchQuery,
   onSearchChange,
-  searchPlaceholder = "Search questions, topics, or units...",
+  searchPlaceholder = "Search subjects (e.g. DSA, OS), resources, or units...",
+  enableGlobalSearch = true,
   isDarkMode,
   onToggleTheme,
   user,
@@ -18,9 +20,13 @@ function AppHeader({
   badgeText,
 }) {
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [localSearchQuery, setLocalSearchQuery] = useState("");
   const profileMenuRef = useRef(null);
   const { isAdmin } = useAuth();
   const navigate = useNavigate();
+
+  const activeSearchValue = onSearchChange ? searchQuery : localSearchQuery;
+  const handleSearchChange = onSearchChange || setLocalSearchQuery;
 
   useEffect(() => {
     if (!showProfileMenu) return;
@@ -55,98 +61,59 @@ function AppHeader({
 
   return (
     <header
-      className={`h-16 shrink-0 border-b px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30 transition-colors ${
+      className={`shrink-0 border-b sticky top-0 z-30 transition-colors ${
         isDarkMode
           ? "bg-slate-900 border-slate-800"
           : "bg-white border-slate-100/90 shadow-[0_1px_3px_rgba(0,0,0,0.02)]"
       }`}
     >
-      {/* Left: Mobile Menu Toggle + Brand Logo */}
-      <div className="flex items-center gap-2 sm:gap-3">
-        {onToggleMobileMenu && (
+      <div className="h-16 px-4 sm:px-6 flex items-center justify-between">
+        {/* Left: Mobile Menu Toggle + Brand Logo */}
+        <div className="flex items-center gap-2 sm:gap-3">
+          {onToggleMobileMenu && (
+            <button
+              onClick={onToggleMobileMenu}
+              className={`md:hidden p-2 rounded-xl border transition-colors cursor-pointer ${
+                isDarkMode
+                  ? "border-slate-800 text-slate-300 hover:bg-slate-800"
+                  : "border-slate-200 text-slate-600 hover:bg-slate-100"
+              }`}
+              title="Toggle Menu"
+              aria-label="Toggle Menu"
+            >
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                {isMobileMenuOpen ? (
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+                ) : (
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h16" />
+                )}
+              </svg>
+            </button>
+          )}
+
           <button
-            onClick={onToggleMobileMenu}
-            className={`md:hidden p-2 rounded-xl border transition-colors cursor-pointer ${
-              isDarkMode
-                ? "border-slate-800 text-slate-300 hover:bg-slate-800"
-                : "border-slate-200 text-slate-600 hover:bg-slate-100"
-            }`}
-            title="Toggle Menu"
-            aria-label="Toggle Menu"
+            onClick={onNavigateToDashboard || onNavigateToHome}
+            className="flex items-center gap-0.5 text-xl tracking-tight cursor-pointer focus:outline-none"
+            title="Return to Dashboard"
           >
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              {isMobileMenuOpen ? (
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
-              ) : (
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h16" />
-              )}
-            </svg>
+            <span className={`font-black ${isDarkMode ? "text-white" : "text-slate-900"}`}>Edu</span>
+            <span className="font-extrabold text-[#0284c7]">Vault</span>
           </button>
-        )}
-
-        <button
-          onClick={onNavigateToDashboard || onNavigateToHome}
-          className="flex items-center gap-0.5 text-xl tracking-tight cursor-pointer focus:outline-none"
-          title="Return to Dashboard"
-        >
-          <span className={`font-black ${isDarkMode ? "text-white" : "text-slate-900"}`}>Edu</span>
-          <span className="font-extrabold text-[#0284c7]">Vault</span>
-        </button>
-      </div>
-
-      {/* Center: Search input (if onSearchChange or searchQuery is used) */}
-      {onSearchChange ? (
-        <div className="flex-1 max-w-lg mx-3 sm:mx-6 hidden sm:block">
-          <div className="relative">
-            <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-            </span>
-            <input
-              type="text"
-              value={searchQuery || ""}
-              onChange={(e) => onSearchChange(e.target.value)}
-              placeholder={searchPlaceholder}
-              className={`w-full pl-10 pr-8 py-2 rounded-full text-xs sm:text-sm transition-all focus:outline-none focus:ring-2 focus:ring-[#0284c7]/30 ${
-                isDarkMode
-                  ? "bg-slate-800/80 border-slate-700 text-slate-200 placeholder-slate-400 focus:bg-slate-800"
-                  : "bg-white border border-slate-200 text-slate-700 placeholder-slate-400 shadow-sm focus:border-[#0284c7]/50"
-              }`}
-            />
-            {searchQuery && (
-              <button
-                onClick={() => onSearchChange("")}
-                className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-              >
-                ✕
-              </button>
-            )}
-          </div>
         </div>
-      ) : (
-        <div className="flex-1 max-w-lg mx-6 hidden sm:block">
-          <div className="relative">
-            <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-            </span>
-            <input
-              type="text"
-              placeholder={searchPlaceholder}
-              className={`w-full pl-10 pr-4 py-2 rounded-full text-xs sm:text-sm transition-all focus:outline-none focus:ring-2 focus:ring-[#0284c7]/30 ${
-                isDarkMode
-                  ? "bg-slate-800/80 border-slate-700 text-slate-200 placeholder-slate-400 focus:bg-slate-800"
-                  : "bg-white border border-slate-200 text-slate-700 placeholder-slate-400 shadow-sm focus:border-[#0284c7]/50"
-              }`}
-            />
-          </div>
-        </div>
-      )}
 
-      {/* Right Action Icons */}
-      <div className="flex items-center gap-2 sm:gap-2.5">
+        {/* Center: Desktop Global Search input */}
+        <GlobalSearchBar
+          value={activeSearchValue}
+          onChange={handleSearchChange}
+          placeholder={searchPlaceholder}
+          isDarkMode={isDarkMode}
+          enableGlobalSearch={enableGlobalSearch}
+          variant="desktop"
+          className="flex-1 max-w-lg mx-3 sm:mx-6 hidden sm:block"
+        />
+
+        {/* Right Action Icons */}
+        <div className="flex items-center gap-2 sm:gap-2.5">
         {isAdmin && (
           <button
             onClick={handleAdminClick}
@@ -294,7 +261,22 @@ function AppHeader({
             </div>
           )}
         </div>
+        </div>
       </div>
+
+      {/* Mobile Global Search row */}
+      {enableGlobalSearch && (
+        <div className="sm:hidden px-4 pb-3">
+          <GlobalSearchBar
+            value={activeSearchValue}
+            onChange={handleSearchChange}
+            placeholder={searchPlaceholder}
+            isDarkMode={isDarkMode}
+            enableGlobalSearch={enableGlobalSearch}
+            variant="mobile"
+          />
+        </div>
+      )}
     </header>
   );
 }

@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState, useEffect } from "react";
+import { lazy, Suspense, useState, useEffect, useRef } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import {
@@ -43,6 +44,8 @@ export default function Resources({
   onToggleTheme,
 }) {
   const { user, logout } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
   const { isDarkMode: ctxDarkMode, toggleTheme: ctxToggleTheme } = useTheme();
   const isDarkMode = propIsDarkMode !== undefined ? propIsDarkMode : ctxDarkMode;
   const toggleTheme = onToggleTheme || ctxToggleTheme;
@@ -64,6 +67,9 @@ export default function Resources({
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [showGuestModal, setShowGuestModal] = useState(false);
   const [pendingResource, setPendingResource] = useState(null);
+  const [pendingMaterialId, setPendingMaterialId] = useState(null);
+  const prevSubjectCodeRef = useRef(subject?.code);
+  const loadedSubjectCodeRef = useRef("");
 
   const syllabusBookmarkId = `syllabus-${subject?.code || "BT101"}`;
   const [syllabusIsBookmarked, setSyllabusIsBookmarked] = useState(() =>
@@ -81,12 +87,13 @@ export default function Resources({
 
   const loadSubjectMaterials = () => {
     if (!subject?.code) return;
+    const requestedCode = subject.code;
     setLoadingMaterials(true);
     setMaterialsProgress(0);
     setMaterialsError("");
     getMaterials(
       {
-        subjectCode: subject.code,
+        subjectCode: requestedCode,
         branch: branch?.code,
         limit: 100,
       },
@@ -98,9 +105,11 @@ export default function Resources({
       }
     )
       .then((res) => {
+        loadedSubjectCodeRef.current = requestedCode;
         setSubjectMaterials(Array.isArray(res?.data) ? res.data : []);
       })
       .catch((err) => {
+        loadedSubjectCodeRef.current = requestedCode;
         setSubjectMaterials([]);
         setMaterialsError(err?.response?.data?.message || err?.message || "Failed to load materials.");
       })
@@ -155,7 +164,7 @@ export default function Resources({
   };
 
   const handleOpenSyllabusPdf = () => {
-    if (loadingMaterials) {
+    if (loadingMaterials || loadedSubjectCodeRef.current !== subject?.code) {
       setPendingSyllabusViewer(true);
       setViewerMaterial(null);
       setIframeLoaded(false);
@@ -171,7 +180,7 @@ export default function Resources({
   };
 
   useEffect(() => {
-    if (!pendingSyllabusViewer || loadingMaterials) return;
+    if (!pendingSyllabusViewer || loadingMaterials || loadedSubjectCodeRef.current !== subject?.code) return;
     setPendingSyllabusViewer(false);
     if (syllabusUrl && syllabusMaterial) {
       if (syllabusMaterial._id) {
@@ -374,6 +383,50 @@ export default function Resources({
       } catch (_) {}
     }, [user, loadingMaterials, subject?.code]);
 
+    // Handle direct deep-link query params (?resource=pyq|syllabus|unit-wise-important|handwritten-notes&materialId=...)
+    useEffect(() => {
+      const params = new URLSearchParams(location.search);
+      const resourceParam = params.get("resource");
+      const materialIdParam = params.get("materialId");
+
+      if (prevSubjectCodeRef.current !== subject?.code) {
+        prevSubjectCodeRef.current = subject?.code;
+        if (!resourceParam) {
+          setActiveListCategory(null);
+          setShowPdfViewer(false);
+          setViewerMaterial(null);
+        }
+      }
+
+      if (!resourceParam) return;
+
+      const match = resourcesList.find((r) => r.id === resourceParam);
+      params.delete("resource");
+      params.delete("materialId");
+      const nextSearch = params.toString();
+      navigate(
+        nextSearch ? `${location.pathname}?${nextSearch}` : location.pathname,
+        { replace: true }
+      );
+
+      if (materialIdParam) {
+        setPendingMaterialId(materialIdParam);
+      }
+      if (match) {
+        handleResourceClick(match);
+      }
+    }, [location.search, location.pathname, subject?.code]);
+
+    // If a specific materialId was requested via global search, open it once materials load
+    useEffect(() => {
+      if (!pendingMaterialId || loadingMaterials || loadedSubjectCodeRef.current !== subject?.code || !user) return;
+      const targetMat = subjectMaterials.find((m) => m._id === pendingMaterialId);
+      setPendingMaterialId(null);
+      if (targetMat) {
+        openMaterialInViewer(targetMat);
+      }
+    }, [pendingMaterialId, loadingMaterials, subjectMaterials, user, subject?.code]);
+
     return (
       <div className={`min-h-screen ${isDarkMode ? "bg-slate-950 text-slate-100" : "bg-[#f8fafd] text-slate-800"} flex flex-col font-sans transition-colors duration-200`}>
         {/* ─── Top Responsive Navbar ─── */}
@@ -431,35 +484,6 @@ export default function Resources({
 
           {/* Main Content Area */}
           <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-12 py-6 sm:py-8">
-            {/* Mobile Search Input */}
-            <div className="sm:hidden mb-5">
-              <div className="relative">
-                <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                  </svg>
-                </span>
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search resources (notes, pyq, syllabus)..."
-                  className={`w-full pl-10 pr-8 py-2 rounded-full text-xs border transition-all focus:outline-none focus:ring-2 focus:ring-[#0284c7]/30 ${isDarkMode
-                    ? "bg-slate-800/80 border-slate-700 text-slate-200 placeholder-slate-400 focus:bg-slate-800"
-                    : "bg-white border-slate-200 text-slate-700 placeholder-slate-400 shadow-sm focus:border-[#0284c7]/50"
-                    }`}
-                />
-                {searchQuery && (
-                  <button
-                    onClick={() => setSearchQuery("")}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600"
-                  >
-                    ✕
-                  </button>
-                )}
-              </div>
-            </div>
-
             {/* Breadcrumb Steps */}
             <div className="flex items-center gap-2 text-xs overflow-x-auto no-scrollbar py-1 whitespace-nowrap mb-6">
               <button

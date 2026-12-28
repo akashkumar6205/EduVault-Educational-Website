@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import { getBookmarkCount } from "../utils/bookmarkStorage";
+import { subjectMatchesQuery } from "../utils/globalSearch";
 import AppHeader from "../components/AppHeader";
 import AppSidebar from "../components/AppSidebar";
 
@@ -93,10 +94,8 @@ export default function Subject({
 
   const currentSubjects = semesterSubjectsMap[semester?.id] || semesterSubjectsMap[1];
 
-  const filteredSubjects = currentSubjects.filter(
-    (sub) =>
-      sub.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (sub.code && sub.code.toLowerCase().includes(searchQuery.toLowerCase()))
+  const filteredSubjects = currentSubjects.filter((sub) =>
+    subjectMatchesQuery(sub, searchQuery)
   );
 
   const handleSubjectSelect = (sub) => {

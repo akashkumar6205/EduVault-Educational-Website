@@ -192,6 +192,18 @@ function MainApp() {
     [location.pathname, location.search, navigate]
   );
 
+  // Resolve query params synchronously during render so deep links never flash DEFAULT_SUBJECT
+  const urlSearchParams = new URLSearchParams(location.search);
+  const urlSemId = Number(urlSearchParams.get("sem"));
+  const urlSubjectCode = urlSearchParams.get("subject");
+  const effectiveSemester =
+    Number.isInteger(urlSemId) && urlSemId >= 1 && urlSemId <= 8
+      ? { id: urlSemId, name: `Semester ${urlSemId}` }
+      : selectedSemester || DEFAULT_SEMESTER;
+  const effectiveSubject = urlSubjectCode
+    ? resolveSubjectFromCode(urlSubjectCode, effectiveSemester.id)
+    : selectedSubject || DEFAULT_SUBJECT;
+
   // Sync URL query parameters (?sem=&subject=) into state so refreshes/deep links preserve selections
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -487,7 +499,7 @@ function MainApp() {
                         university={selectedUniversity}
                         course={selectedCourse || DEFAULT_COURSE}
                         branch={selectedBranch || DEFAULT_BRANCH}
-                        semester={selectedSemester || DEFAULT_SEMESTER}
+                        semester={effectiveSemester}
                         isDarkMode={isDarkMode}
                         onToggleTheme={toggleTheme}
                         theme={theme}
@@ -506,16 +518,16 @@ function MainApp() {
                   />
 
                   <Route path="resources" element={<Outlet />}>
-                    <Route
-                      index
-                      element={
-                        <Resources
-                          university={selectedUniversity}
-                          course={selectedCourse || DEFAULT_COURSE}
-                          branch={selectedBranch || DEFAULT_BRANCH}
-                          semester={selectedSemester || DEFAULT_SEMESTER}
-                          subject={selectedSubject || DEFAULT_SUBJECT}
-                          isDarkMode={isDarkMode}
+                      <Route
+                        index
+                        element={
+                          <Resources
+                            university={selectedUniversity}
+                            course={selectedCourse || DEFAULT_COURSE}
+                            branch={selectedBranch || DEFAULT_BRANCH}
+                            semester={effectiveSemester}
+                            subject={effectiveSubject}
+                            isDarkMode={isDarkMode}
                           onToggleTheme={toggleTheme}
                           theme={theme}
                           onNavigateToDashboard={goDashboard}
@@ -539,8 +551,8 @@ function MainApp() {
                           university={selectedUniversity}
                           course={selectedCourse || DEFAULT_COURSE}
                           branch={selectedBranch || DEFAULT_BRANCH}
-                          semester={selectedSemester || DEFAULT_SEMESTER}
-                          subject={selectedSubject || DEFAULT_SUBJECT}
+                          semester={effectiveSemester}
+                          subject={effectiveSubject}
                           isDarkMode={isDarkMode}
                           onToggleTheme={toggleTheme}
                           theme={theme}

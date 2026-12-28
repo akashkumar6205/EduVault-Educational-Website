@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState, useEffect } from "react";
+import { lazy, Suspense, useState, useEffect, useRef } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import {
@@ -54,6 +55,8 @@ export default function Unit({
   onToggleTheme,
 }) {
   const { user, logout } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
   const { isDarkMode: ctxDarkMode, toggleTheme: ctxToggleTheme } = useTheme();
   const isDarkMode = propIsDarkMode !== undefined ? propIsDarkMode : ctxDarkMode;
   const toggleTheme = onToggleTheme || ctxToggleTheme;
@@ -74,6 +77,9 @@ export default function Unit({
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [showGuestModal, setShowGuestModal] = useState(false);
   const [pendingUnit, setPendingUnit] = useState(null);
+  const [pendingMaterialId, setPendingMaterialId] = useState(null);
+  const prevSubjectCodeRef = useRef(subject?.code);
+  const loadedSubjectCodeRef = useRef("");
 
   useEffect(() => {
     const handleBookmarkChange = () => setBookmarkCount(getBookmarkCount());
@@ -83,11 +89,12 @@ export default function Unit({
 
   useEffect(() => {
     if (!subject?.code) return;
+    const requestedCode = subject.code;
     setLoadingUnits(true);
     setMaterialsProgress(0);
     getMaterials(
       {
-        subjectCode: subject.code,
+        subjectCode: requestedCode,
         branch: branch?.code,
         resourceType: "handwritten-notes",
         limit: 100,
@@ -100,9 +107,11 @@ export default function Unit({
       }
     )
       .then((res) => {
+        loadedSubjectCodeRef.current = requestedCode;
         setUnitMaterials(Array.isArray(res?.data) ? res.data : []);
       })
       .catch(() => {
+        loadedSubjectCodeRef.current = requestedCode;
         setUnitMaterials([]);
       })
       .finally(() => setLoadingUnits(false));
@@ -147,7 +156,7 @@ export default function Unit({
 
     setViewerSession((prev) => prev + 1);
 
-    if (loadingUnits) {
+    if (loadingUnits || loadedSubjectCodeRef.current !== subject?.code) {
       setPendingUnitResolve(true);
       setActiveUnitOptions([]);
       setActiveMaterial(null);
@@ -174,7 +183,7 @@ export default function Unit({
   };
 
   useEffect(() => {
-    if (!pendingUnitResolve || loadingUnits || !showPdfViewer || !activeUnit) return;
+    if (!pendingUnitResolve || loadingUnits || loadedSubjectCodeRef.current !== subject?.code || !showPdfViewer || !activeUnit) return;
     setPendingUnitResolve(false);
     const matches = getMaterialsForUnit(activeUnit);
     setActiveUnitOptions(matches);
@@ -224,6 +233,64 @@ export default function Unit({
       }
     } catch (_) {}
   }, [user, loadingUnits, subject?.code]);
+
+  // Handle direct deep-link query params (?unit=u1&materialId=...) from global search
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const unitParam = params.get("unit");
+    const materialIdParam = params.get("materialId");
+
+    if (prevSubjectCodeRef.current !== subject?.code) {
+      prevSubjectCodeRef.current = subject?.code;
+      if (!unitParam && !materialIdParam) {
+        setShowPdfViewer(false);
+        setActiveUnit(null);
+        setActiveMaterial(null);
+      }
+    }
+
+    if (!unitParam && !materialIdParam) return;
+
+    params.delete("unit");
+    params.delete("materialId");
+    const nextSearch = params.toString();
+    navigate(
+      nextSearch ? `${location.pathname}?${nextSearch}` : location.pathname,
+      { replace: true }
+    );
+
+    if (materialIdParam) {
+      setPendingMaterialId(materialIdParam);
+    }
+
+    const subjectUnits = rgpvUnitsMap[subject?.code?.toUpperCase()] || [
+      { id: "u1", number: "UNIT I", name: "Fundamentals & Core Concepts", topics: "" },
+      { id: "u2", number: "UNIT II", name: "Methods & Algorithmic Analysis", topics: "" },
+      { id: "u3", number: "UNIT III", name: "Intermediate Systems & Applications", topics: "" },
+      { id: "u4", number: "UNIT IV", name: "Advanced Optimization & Design", topics: "" },
+      { id: "u5", number: "UNIT V", name: "Emerging Technologies & Case Studies", topics: "" },
+    ];
+    const unitToken = normalizeUnitToken(unitParam);
+    const matchedUnit =
+      subjectUnits.find(
+        (u) =>
+          normalizeUnitToken(u.id) === unitToken ||
+          normalizeUnitToken(u.number) === unitToken
+      ) || subjectUnits[0];
+
+    if (matchedUnit) {
+      handleOpenUnitPdf(matchedUnit);
+    }
+  }, [location.search, location.pathname, subject?.code]);
+
+  useEffect(() => {
+    if (!pendingMaterialId || loadingUnits || loadedSubjectCodeRef.current !== subject?.code || !user) return;
+    const targetMat = unitMaterials.find((m) => m._id === pendingMaterialId);
+    setPendingMaterialId(null);
+    if (targetMat) {
+      selectMaterialInModal(targetMat);
+    }
+  }, [pendingMaterialId, loadingUnits, unitMaterials, user, subject?.code]);
 
   const handleDownloadActiveUnitPdf = async () => {
     if (!activeUnit || !isSafeHttpUrl(activePdfUrl)) {
@@ -351,35 +418,6 @@ export default function Unit({
 
         {/* Main Content Area */}
         <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-12 py-6 sm:py-8">
-          {/* Mobile Search Input */}
-          <div className="sm:hidden mb-5">
-            <div className="relative">
-              <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-              </span>
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={`Search units in ${subject.code || "subject"}...`}
-                className={`w-full pl-10 pr-8 py-2 rounded-full text-xs border transition-all focus:outline-none focus:ring-2 focus:ring-[#0284c7]/30 ${isDarkMode
-                  ? "bg-slate-800/80 border-slate-700 text-slate-200 placeholder-slate-400 focus:bg-slate-800"
-                  : "bg-white border-slate-200 text-slate-700 placeholder-slate-400 shadow-sm focus:border-[#0284c7]/50"
-                  }`}
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery("")}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600"
-                >
-                  ✕
-                </button>
-              )}
-            </div>
-          </div>
-
           {/* Breadcrumb Steps */}
           <div className="flex items-center gap-2 text-xs overflow-x-auto no-scrollbar py-1 whitespace-nowrap mb-6">
             <button

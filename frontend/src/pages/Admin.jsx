@@ -453,6 +453,7 @@ export default function Admin({
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         searchPlaceholder="Search admin resources by title, subject, unit..."
+        enableGlobalSearch={false}
         isDarkMode={isDarkMode}
         onToggleTheme={toggleTheme}
         user={user}
