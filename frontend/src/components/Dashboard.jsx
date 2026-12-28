@@ -129,7 +129,7 @@ export default function Dashboard({
           </div>
 
           {/* Breadcrumb Steps */}
-          <div className="flex items-center gap-2 text-xs overflow-x-auto no-scrollbar py-1 whitespace-nowrap">
+          {/* <div className="flex items-center gap-2 text-xs overflow-x-auto no-scrollbar py-1 whitespace-nowrap">
             <span className="bg-[#e0f2fe] text-[#0284c7] font-semibold px-3 py-1 rounded-full shadow-sm shrink-0">
               University
             </span>
@@ -142,8 +142,8 @@ export default function Dashboard({
             <span className="text-slate-300 shrink-0">›</span>
             <span className="text-slate-400 shrink-0">Subject</span>
             <span className="text-slate-300 shrink-0">›</span>
-            <span className="text-slate-400 shrink-0">Resources</span>
-          </div>
+            
+          </div> */}
 
           {/* Section Heading */}
           <div className="mt-6 sm:mt-8 mb-6 flex flex-wrap items-center justify-between gap-2">

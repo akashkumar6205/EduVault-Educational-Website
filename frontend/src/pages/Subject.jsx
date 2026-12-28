@@ -198,8 +198,7 @@ export default function Subject({
             <span className="bg-[#e0f2fe] text-[#0284c7] font-bold px-3 py-1 rounded-full shadow-sm shrink-0">
               Subject
             </span>
-            <span className="text-slate-300 shrink-0">›</span>
-            <span className="text-slate-400 shrink-0">Resources</span>
+            
           </div>
 
           {/* Section Heading */}
