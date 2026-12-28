@@ -163,6 +163,7 @@ export default function Settings({
         onNavigateToHome={onNavigateToHome}
         isMobileMenuOpen={isMobileMenuOpen}
         onToggleMobileMenu={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+        showSearch={false}
         isDarkMode={isDarkMode}
         onToggleTheme={handleToggleNavbarTheme}
         user={user}
@@ -182,31 +183,11 @@ export default function Settings({
           onNavigateToBookmark={onNavigateToBookmark}
           onNavigateToFeedback={onNavigateToFeedback}
           onNavigateToSettings={() => { }}
-          backShortcuts={[
-            {
-              label: "Back to Dashboard",
-              onClick: onNavigateToDashboard,
-              primary: true,
-            },
-          ]}
           isDarkMode={isDarkMode}
         />
 
         {/* Main Content Area */}
         <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-12 py-6 sm:py-8">
-          {/* Breadcrumbs */}
-          <div className="flex items-center gap-2 text-xs overflow-x-auto no-scrollbar py-1 whitespace-nowrap mb-6">
-            <button
-              onClick={onNavigateToDashboard}
-              className="font-semibold text-slate-600 dark:text-slate-300 hover:text-[#0284c7] transition-colors cursor-pointer shrink-0"
-            >
-              Dashboard
-            </button>
-            <span className="text-slate-300 shrink-0">›</span>
-            <span className="bg-[#e0f2fe] text-[#0284c7] font-semibold px-3 py-0.5 rounded-full shrink-0">
-              Settings
-            </span>
-          </div>
 
           {/* Page Heading & Back Action */}
           <div className="flex flex-wrap items-center justify-between gap-4 mb-8">

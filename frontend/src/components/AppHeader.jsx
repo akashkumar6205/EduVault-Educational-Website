@@ -12,6 +12,7 @@ function AppHeader({
   searchQuery,
   onSearchChange,
   searchPlaceholder = "Search subjects (e.g. DSA, OS), resources, or units...",
+  showSearch = true,
   enableGlobalSearch = true,
   isDarkMode,
   onToggleTheme,
@@ -102,15 +103,17 @@ function AppHeader({
         </div>
 
         {/* Center: Desktop Global Search input */}
-        <GlobalSearchBar
-          value={activeSearchValue}
-          onChange={handleSearchChange}
-          placeholder={searchPlaceholder}
-          isDarkMode={isDarkMode}
-          enableGlobalSearch={enableGlobalSearch}
-          variant="desktop"
-          className="flex-1 max-w-lg mx-3 sm:mx-6 hidden sm:block"
-        />
+        {showSearch && (
+          <GlobalSearchBar
+            value={activeSearchValue}
+            onChange={handleSearchChange}
+            placeholder={searchPlaceholder}
+            isDarkMode={isDarkMode}
+            enableGlobalSearch={enableGlobalSearch}
+            variant="desktop"
+            className="flex-1 max-w-lg mx-3 sm:mx-6 hidden sm:block"
+          />
+        )}
 
         {/* Right Action Icons */}
         <div className="flex items-center gap-2 sm:gap-2.5">
@@ -265,7 +268,7 @@ function AppHeader({
       </div>
 
       {/* Mobile Global Search row */}
-      {enableGlobalSearch && (
+      {showSearch && enableGlobalSearch && (
         <div className="sm:hidden px-4 pb-3">
           <GlobalSearchBar
             value={activeSearchValue}

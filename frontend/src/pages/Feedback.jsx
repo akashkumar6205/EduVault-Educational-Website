@@ -397,6 +397,7 @@ export default function Feedback({
         onNavigateToHome={onNavigateToHome}
         isMobileMenuOpen={isMobileMenuOpen}
         onToggleMobileMenu={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+        showSearch={false}
         isDarkMode={isDarkMode}
         onToggleTheme={toggleTheme}
         user={user}
@@ -416,13 +417,6 @@ export default function Feedback({
           onNavigateToBookmark={onNavigateToBookmark}
           onNavigateToFeedback={() => { }}
           onNavigateToSettings={onNavigateToSettings}
-          backShortcuts={[
-            {
-              label: "Back to Dashboard",
-              onClick: onNavigateToDashboard,
-              primary: true,
-            },
-          ]}
           isDarkMode={isDarkMode}
         />
 

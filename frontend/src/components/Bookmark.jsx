@@ -121,9 +121,7 @@ export default function Bookmark({
         onNavigateToHome={onNavigateToHome}
         isMobileMenuOpen={isMobileMenuOpen}
         onToggleMobileMenu={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        searchPlaceholder="Search saved notes, PYQs, questions..."
+        showSearch={false}
         isDarkMode={isDarkMode}
         onToggleTheme={toggleTheme}
         user={user}
@@ -155,19 +153,6 @@ export default function Bookmark({
 
         {/* ─── Main Content Area ─── */}
         <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-12 py-6 sm:py-8">
-          {/* Breadcrumb Steps */}
-          <div className="flex items-center gap-2 text-xs overflow-x-auto no-scrollbar py-1 whitespace-nowrap mb-6">
-            <button
-              onClick={onNavigateToDashboard}
-              className="text-slate-600 dark:text-slate-300 font-semibold hover:text-[#0284c7] transition-colors cursor-pointer shrink-0"
-            >
-              Dashboard
-            </button>
-            <span className="text-slate-300 shrink-0">›</span>
-            <span className="bg-[#e0f2fe] text-[#0284c7] font-bold px-3 py-1 rounded-full shadow-sm shrink-0">
-              Bookmark
-            </span>
-          </div>
 
           {/* Page Heading & Metrics */}
           <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
@@ -181,6 +166,35 @@ export default function Bookmark({
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+              {totalCount > 0 && (
+                <div className="relative">
+                  <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                  </span>
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Filter saved bookmarks..."
+                    className={`pl-8 pr-7 py-2 rounded-xl text-xs border transition-all focus:outline-none focus:ring-2 focus:ring-[#0284c7]/25 w-48 sm:w-56 ${
+                      isDarkMode
+                        ? "bg-slate-900 border-slate-700 text-slate-200 placeholder-slate-500"
+                        : "bg-white border-slate-200 text-slate-700 placeholder-slate-400 shadow-sm"
+                    }`}
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery("")}
+                      className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+              )}
               {totalCount > 0 && (
                 <button
                   onClick={handleClearAll}

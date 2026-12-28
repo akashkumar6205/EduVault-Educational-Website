@@ -450,10 +450,7 @@ export default function Admin({
         onNavigateToHome={onNavigateToHome}
         isMobileMenuOpen={isMobileMenuOpen}
         onToggleMobileMenu={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        searchPlaceholder="Search admin resources by title, subject, unit..."
-        enableGlobalSearch={false}
+        showSearch={false}
         isDarkMode={isDarkMode}
         onToggleTheme={toggleTheme}
         user={user}
@@ -792,16 +789,16 @@ export default function Admin({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 ml-auto w-full lg:w-auto">
-                  {/* Mobile search */}
+                  {/* Toolbar search */}
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search title or code..."
-                    className={`sm:hidden flex-1 min-w-[160px] px-3 py-1.5 rounded-xl text-xs border ${
+                    placeholder="Search title, subject, unit..."
+                    className={`flex-1 sm:flex-none sm:w-56 min-w-[160px] px-3 py-1.5 rounded-xl text-xs border ${
                       isDarkMode
-                        ? "bg-slate-800 border-slate-700 text-slate-100"
-                        : "bg-slate-50 border-slate-200 text-slate-800"
+                        ? "bg-slate-800 border-slate-700 text-slate-100 placeholder-slate-400"
+                        : "bg-slate-50 border-slate-200 text-slate-800 placeholder-slate-400"
                     }`}
                   />
 
